@@ -6,8 +6,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,15 +27,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -44,322 +50,372 @@ import coil.compose.AsyncImage
 import com.praropp.moviesphere.BuildConfig
 import com.praropp.moviesphere.domain.model.Movie
 
-// ── Hardcoded profile data ────────────────────────────────────────────────────
-private data class UserProfile(
-    val id: Int,
-    val name: String,
-    val color: Color,
-)
-
-private val MOCK_PROFILES = listOf(
-    UserProfile(2, "Vishal", Color(0xFFE50914)),
-    UserProfile(3, "Lalit",  Color(0xFF0A6B7A)),
-)
+// ── Profile data ──────────────────────────────────────────────────────────────
+private data class ProfileData(val id: Int, val name: String, val color: Color)
 
 @Composable
 fun ProfileScreen(
     uiState: ProfileUiState,
     onEvent: (ProfileUiEvent) -> Unit,
 ) {
-    val currentMovie = uiState.currentMovie
+    val profiles = listOf(
+        ProfileData(1, uiState.currentUserEmail.substringBefore("@").ifBlank { "User" }, Color(0xFF1565C0)),
+        ProfileData(2, "Vishal", Color(0xFFCC0000)),
+        ProfileData(3, "Lalit",  Color(0xFF00616A)),
+    )
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
 
         // ── 1. Cycling movie backdrop ────────────────────────────────────
         AnimatedContent(
-            targetState = currentMovie,
-            transitionSpec = { fadeIn(tween(1200)) togetherWith fadeOut(tween(1200)) },
+            targetState = uiState.currentMovieIndex,
+            transitionSpec = { fadeIn(tween(1400)) togetherWith fadeOut(tween(1400)) },
             label = "backdrop",
-        ) { movie ->
-            MovieBackdrop(movie)
+        ) { index ->
+            BackdropImage(movie = uiState.movies.getOrNull(index))
         }
 
-        // ── 2. Gradient overlay — transparent top → dark bottom ──────────
+        // ── 2. Dark gradient — light at top, heavy at bottom ─────────────
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0.0f  to Color(0x33000000),
-                            0.45f to Color(0x88000000),
-                            0.70f to Color(0xCC000000),
-                            1.0f  to Color(0xF2000000),
+                            0.00f to Color(0x1A000000),
+                            0.38f to Color(0x44000000),
+                            0.62f to Color(0xAA000000),
+                            0.78f to Color(0xCC111111),
+                            1.00f to Color(0xF0111111),
                         )
                     )
                 )
         )
 
-        // ── 3. Main content ──────────────────────────────────────────────
+        // ── 3. Content layer ─────────────────────────────────────────────
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
-            // Push movie info down to ~60% of screen
-            Spacer(modifier = Modifier.weight(0.55f))
+            // Push movie title to ~52% down the screen
+            Spacer(modifier = Modifier.weight(0.50f))
 
             // Movie title block
-            if (currentMovie != null) {
+            val movie = uiState.currentMovie
+            if (movie != null) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
+                        .padding(horizontal = 28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        text = currentMovie.title.uppercase(),
+                        text = movie.title.uppercase(),
                         color = Color.White,
                         fontWeight = FontWeight.Black,
-                        fontSize = 26.sp,
-                        letterSpacing = 1.sp,
+                        fontSize = 28.sp,
+                        letterSpacing = 1.5.sp,
                         textAlign = TextAlign.Center,
-                        lineHeight = 32.sp,
+                        lineHeight = 34.sp,
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = if (currentMovie.releaseDate.isNotBlank())
-                            "Coming on ${currentMovie.releaseDate.take(7)}" else "Now Trending",
-                        color = Color(0xFFCCCCCC),
+                        text = if (movie.releaseDate.length >= 7)
+                            "Seasons coming on ${formatDate(movie.releaseDate)}"
+                        else "Now Trending",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.weight(0.1f))
+            // Small gap between title and profile section
+            Spacer(modifier = Modifier.weight(0.07f))
 
             // ── Profile picker ───────────────────────────────────────────
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                    .padding(horizontal = 36.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     text = "Choose your profile",
                     color = Color(0xFFAAAAAA),
-                    fontSize = 16.sp,
-                    letterSpacing = 0.3.sp,
+                    fontSize = 14.sp,
+                    letterSpacing = 0.2.sp,
                 )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
-                // Row 1: user + mock profiles
+                // Row 1 — named profiles
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    // Current user profile
-                    ProfileAvatar(
-                        name  = uiState.currentUserEmail.substringBefore("@").ifBlank { "User" },
-                        color = Color(0xFF1565C0),
-                        modifier = Modifier.weight(1f),
-                        onClick = { onEvent(ProfileUiEvent.ProfileSelected(1)) },
-                    )
-                    MOCK_PROFILES.forEach { profile ->
-                        ProfileAvatar(
-                            name    = profile.name,
-                            color   = profile.color,
-                            modifier = Modifier.weight(1f),
-                            onClick  = { onEvent(ProfileUiEvent.ProfileSelected(profile.id)) },
+                    profiles.forEach { profile ->
+                        SmileyProfileItem(
+                            name      = profile.name,
+                            bgColor   = profile.color,
+                            modifier  = Modifier.weight(1f),
+                            onClick   = { onEvent(ProfileUiEvent.ProfileSelected(profile.id)) },
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                // Row 2: Kids, Add, Edit
+                // Row 2 — Kids / Add / Edit
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    KidsAvatar(modifier = Modifier.weight(1f))
-                    AddAvatar(
+                    KidsItem(modifier = Modifier.weight(1f))
+                    AddItem(
                         modifier = Modifier.weight(1f),
                         onClick  = { onEvent(ProfileUiEvent.AddProfile) },
                     )
-                    EditAvatar(
+                    EditItem(
                         modifier = Modifier.weight(1f),
                         onClick  = { onEvent(ProfileUiEvent.EditProfiles) },
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.weight(0.05f))
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
 
-// ── Movie backdrop ────────────────────────────────────────────────────────────
+// ── Backdrop image ────────────────────────────────────────────────────────────
 
 @Composable
-private fun MovieBackdrop(movie: Movie?) {
+private fun BackdropImage(movie: Movie?) {
     if (movie?.backdropPath != null) {
         AsyncImage(
             model = "${BuildConfig.TMDB_IMAGE_BASE}w1280${movie.backdropPath}",
             contentDescription = movie.title,
-            modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
         )
     } else {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFF1A1A1A))
-        )
+        Box(modifier = Modifier.fillMaxSize().background(Color(0xFF1C1C1C)))
     }
 }
 
-// ── Profile avatar ────────────────────────────────────────────────────────────
+// ── Smiley profile item (Canvas-drawn face) ───────────────────────────────────
 
 @Composable
-private fun ProfileAvatar(
+private fun SmileyProfileItem(
     name: String,
-    color: Color,
+    bgColor: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.clickable(
+            indication = null,
+            interactionSource = remember { MutableInteractionSource() },
+            onClick = onClick,
+        ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
+                .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(color),
-            contentAlignment = Alignment.Center,
+                .clip(RoundedCornerShape(20.dp))
+                .background(bgColor),
         ) {
-            Icon(
-                imageVector = Icons.Filled.SentimentSatisfiedAlt,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(48.dp),
-            )
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+
+                // Left eye
+                drawCircle(
+                    color  = Color.White,
+                    radius = w * 0.082f,
+                    center = Offset(w * 0.345f, h * 0.375f),
+                )
+                // Right eye
+                drawCircle(
+                    color  = Color.White,
+                    radius = w * 0.082f,
+                    center = Offset(w * 0.655f, h * 0.375f),
+                )
+                // Smile arc
+                drawArc(
+                    color      = Color.White,
+                    startAngle = 0f,
+                    sweepAngle = 180f,
+                    useCenter  = false,
+                    topLeft    = Offset(w * 0.215f, h * 0.435f),
+                    size       = Size(w * 0.570f, h * 0.330f),
+                    style      = Stroke(width = w * 0.068f, cap = StrokeCap.Round),
+                )
+            }
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(7.dp))
         Text(
-            text = name,
-            color = Color(0xFFDDDDDD),
-            fontSize = 12.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            text      = name,
+            color     = Color.White,
+            fontSize  = 12.sp,
+            fontWeight = FontWeight.Normal,
+            maxLines  = 1,
+            overflow  = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
     }
 }
 
-// ── Kids avatar ───────────────────────────────────────────────────────────────
+// ── Kids item ─────────────────────────────────────────────────────────────────
 
 @Composable
-private fun KidsAvatar(modifier: Modifier = Modifier) {
+private fun KidsItem(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
+                .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(20.dp))
                 .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            Color(0xFFE53935), Color(0xFFFB8C00),
-                            Color(0xFF43A047), Color(0xFF1E88E5),
-                            Color(0xFF8E24AA),
+                    Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0.00f to Color(0xFF00BFA5),
+                            0.18f to Color(0xFF76FF03),
+                            0.36f to Color(0xFFFFD600),
+                            0.54f to Color(0xFFFF6D00),
+                            0.72f to Color(0xFFE91E63),
+                            1.00f to Color(0xFF7B1FA2),
                         )
                     )
                 ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "kids",
-                color = Color.White,
-                fontSize = 20.sp,
+                text       = "kids",
+                color      = Color.White,
+                fontSize   = 22.sp,
                 fontWeight = FontWeight.Black,
-                letterSpacing = 1.sp,
+                letterSpacing = 0.5.sp,
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(7.dp))
         Text(
-            text = "Children",
-            color = Color(0xFFDDDDDD),
-            fontSize = 12.sp,
+            text      = "Children",
+            color     = Color.White,
+            fontSize  = 12.sp,
             textAlign = TextAlign.Center,
         )
     }
 }
 
-// ── Add avatar ────────────────────────────────────────────────────────────────
+// ── Add item ──────────────────────────────────────────────────────────────────
 
 @Composable
-private fun AddAvatar(
+private fun AddItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.clickable(
+            indication = null,
+            interactionSource = remember { MutableInteractionSource() },
+            onClick = onClick,
+        ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
+                .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF2A2A2A))
-                .border(1.dp, Color(0xFF555555), RoundedCornerShape(12.dp)),
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0x55404040))
+                .border(1.5.dp, Color(0x88888888), RoundedCornerShape(20.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Filled.Add,
                 contentDescription = "Add profile",
-                tint = Color(0xFFAAAAAA),
-                modifier = Modifier.size(40.dp),
+                tint = Color(0xFFCCCCCC),
+                modifier = Modifier.size(42.dp),
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(7.dp))
         Text(
-            text = "Add",
-            color = Color(0xFFDDDDDD),
-            fontSize = 12.sp,
+            text      = "Add",
+            color     = Color.White,
+            fontSize  = 12.sp,
             textAlign = TextAlign.Center,
         )
     }
 }
 
-// ── Edit avatar ───────────────────────────────────────────────────────────────
+// ── Edit item ─────────────────────────────────────────────────────────────────
 
 @Composable
-private fun EditAvatar(
+private fun EditItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.clickable(
+            indication = null,
+            interactionSource = remember { MutableInteractionSource() },
+            onClick = onClick,
+        ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
+                .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF2A2A2A))
-                .border(1.dp, Color(0xFF555555), RoundedCornerShape(12.dp)),
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0x55404040))
+                .border(1.5.dp, Color(0x88888888), RoundedCornerShape(20.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Filled.Edit,
                 contentDescription = "Edit profiles",
-                tint = Color(0xFFAAAAAA),
+                tint = Color(0xFFCCCCCC),
                 modifier = Modifier.size(36.dp),
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(7.dp))
         Text(
-            text = "Edit",
-            color = Color(0xFFDDDDDD),
-            fontSize = 12.sp,
+            text      = "Edit",
+            color     = Color.White,
+            fontSize  = 12.sp,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+private fun formatDate(releaseDate: String): String {
+    // "2024-05-12" → "12 May"
+    return try {
+        val parts = releaseDate.split("-")
+        val monthNames = listOf(
+            "Jan","Feb","Mar","Apr","May","Jun",
+            "Jul","Aug","Sep","Oct","Nov","Dec"
+        )
+        val month = parts[1].toInt() - 1
+        "${parts[2]} ${monthNames.getOrElse(month) { "" }}"
+    } catch (e: Exception) {
+        releaseDate.take(7)
     }
 }
