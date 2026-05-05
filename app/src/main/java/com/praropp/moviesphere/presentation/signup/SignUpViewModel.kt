@@ -51,7 +51,7 @@ class SignUpViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             when (val result = signUpUseCase(state.email.trim(), state.password)) {
-                is Result.Success -> emit(SignUpSideEffect.NavigateToDashboard)
+                is Result.Success -> emit(SignUpSideEffect.NavigateToProfile)
                 is Result.Error   -> _uiState.update { it.copy(isLoading = false, error = result.message) }
                 Result.Loading    -> Unit
             }

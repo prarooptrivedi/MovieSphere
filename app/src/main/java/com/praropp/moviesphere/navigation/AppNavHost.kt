@@ -11,7 +11,8 @@ fun AppNavHost(
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
-    val startDestination = if (isLoggedIn) Screen.Dashboard.route else Screen.Login.route
+    // Logged-in users skip auth and land directly on Profile
+    val startDestination = if (isLoggedIn) Screen.Profile.route else Screen.Login.route
 
     NavHost(
         navController    = navController,
@@ -19,19 +20,26 @@ fun AppNavHost(
         modifier         = modifier,
     ) {
         loginRoute(
-            onNavigateToSignUp    = { navController.navigate(Screen.SignUp.route) },
-            onNavigateBack        = { navController.popBackStack() },
-            onNavigateToDashboard = {
-                navController.navigate(Screen.Dashboard.route) {
+            onNavigateToSignUp  = { navController.navigate(Screen.SignUp.route) },
+            onNavigateBack      = { navController.popBackStack() },
+            onNavigateToProfile = {
+                navController.navigate(Screen.Profile.route) {
                     popUpTo(navController.graph.id) { inclusive = true }
                 }
             },
         )
         signUpRoute(
-            onNavigateBack        = { navController.popBackStack() },
+            onNavigateBack      = { navController.popBackStack() },
+            onNavigateToProfile = {
+                navController.navigate(Screen.Profile.route) {
+                    popUpTo(navController.graph.id) { inclusive = true }
+                }
+            },
+        )
+        profileRoute(
             onNavigateToDashboard = {
                 navController.navigate(Screen.Dashboard.route) {
-                    popUpTo(navController.graph.id) { inclusive = true }
+                    popUpTo(Screen.Profile.route) { inclusive = true }
                 }
             },
         )

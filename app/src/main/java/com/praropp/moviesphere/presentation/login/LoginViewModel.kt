@@ -45,7 +45,7 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             when (val result = loginUseCase(state.email.trim(), state.password)) {
-                is Result.Success -> emit(LoginSideEffect.NavigateToDashboard)
+                is Result.Success -> emit(LoginSideEffect.NavigateToProfile)
                 is Result.Error   -> _uiState.update { it.copy(isLoading = false, error = result.message) }
                 Result.Loading    -> Unit
             }

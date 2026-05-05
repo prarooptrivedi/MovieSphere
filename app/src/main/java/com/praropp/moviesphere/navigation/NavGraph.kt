@@ -10,6 +10,9 @@ import com.praropp.moviesphere.presentation.dashboard.DashboardScreen
 import com.praropp.moviesphere.presentation.login.LoginSideEffect
 import com.praropp.moviesphere.presentation.login.LoginScreen
 import com.praropp.moviesphere.presentation.login.LoginViewModel
+import com.praropp.moviesphere.presentation.profile.ProfileScreen
+import com.praropp.moviesphere.presentation.profile.ProfileSideEffect
+import com.praropp.moviesphere.presentation.profile.ProfileViewModel
 import com.praropp.moviesphere.presentation.signup.SignUpSideEffect
 import com.praropp.moviesphere.presentation.signup.SignUpScreen
 import com.praropp.moviesphere.presentation.signup.SignUpViewModel
@@ -17,7 +20,7 @@ import com.praropp.moviesphere.presentation.signup.SignUpViewModel
 fun NavGraphBuilder.loginRoute(
     onNavigateToSignUp: () -> Unit,
     onNavigateBack: () -> Unit,
-    onNavigateToDashboard: () -> Unit,
+    onNavigateToProfile: () -> Unit,
 ) {
     composable(route = Screen.Login.route) {
         val viewModel: LoginViewModel = hiltViewModel()
@@ -26,10 +29,10 @@ fun NavGraphBuilder.loginRoute(
         LaunchedEffect(Unit) {
             viewModel.sideEffect.collect { effect ->
                 when (effect) {
-                    LoginSideEffect.NavigateToSignUp    -> onNavigateToSignUp()
-                    LoginSideEffect.NavigateBack        -> onNavigateBack()
-                    LoginSideEffect.NavigateToDashboard -> onNavigateToDashboard()
-                    is LoginSideEffect.ShowSnackbar     -> Unit
+                    LoginSideEffect.NavigateToProfile -> onNavigateToProfile()
+                    LoginSideEffect.NavigateToSignUp  -> onNavigateToSignUp()
+                    LoginSideEffect.NavigateBack      -> onNavigateBack()
+                    is LoginSideEffect.ShowSnackbar   -> Unit
                 }
             }
         }
@@ -40,7 +43,7 @@ fun NavGraphBuilder.loginRoute(
 
 fun NavGraphBuilder.signUpRoute(
     onNavigateBack: () -> Unit,
-    onNavigateToDashboard: () -> Unit,
+    onNavigateToProfile: () -> Unit,
 ) {
     composable(route = Screen.SignUp.route) {
         val viewModel: SignUpViewModel = hiltViewModel()
@@ -49,14 +52,33 @@ fun NavGraphBuilder.signUpRoute(
         LaunchedEffect(Unit) {
             viewModel.sideEffect.collect { effect ->
                 when (effect) {
-                    SignUpSideEffect.NavigateBack        -> onNavigateBack()
-                    SignUpSideEffect.NavigateToDashboard -> onNavigateToDashboard()
-                    is SignUpSideEffect.ShowSnackbar     -> Unit
+                    SignUpSideEffect.NavigateToProfile -> onNavigateToProfile()
+                    SignUpSideEffect.NavigateBack      -> onNavigateBack()
+                    is SignUpSideEffect.ShowSnackbar   -> Unit
                 }
             }
         }
 
         SignUpScreen(uiState = uiState, onEvent = viewModel::onEvent)
+    }
+}
+
+fun NavGraphBuilder.profileRoute(
+    onNavigateToDashboard: () -> Unit,
+) {
+    composable(route = Screen.Profile.route) {
+        val viewModel: ProfileViewModel = hiltViewModel()
+        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+        LaunchedEffect(Unit) {
+            viewModel.sideEffect.collect { effect ->
+                when (effect) {
+                    ProfileSideEffect.NavigateToDashboard -> onNavigateToDashboard()
+                }
+            }
+        }
+
+        ProfileScreen(uiState = uiState, onEvent = viewModel::onEvent)
     }
 }
 
