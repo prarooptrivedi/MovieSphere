@@ -55,7 +55,11 @@ fun MainScreen(
         NavHost(
             navController = navController,
             startDestination = "home",
-            modifier = Modifier.padding(paddingValues)
+            modifier = Modifier.padding(
+                top = paddingValues.calculateTopPadding(),
+                bottom = paddingValues.calculateBottomPadding()
+                // start/end intentionally 0 — content must reach screen edges
+            )
         ) {
             composable("home") { DashboardScreen() }
             composable("clips") { PlaceholderScreen("Clips") }
