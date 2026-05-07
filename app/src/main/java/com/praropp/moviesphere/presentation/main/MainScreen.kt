@@ -1,0 +1,83 @@
+package com.praropp.moviesphere.presentation.main
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.praropp.moviesphere.presentation.dashboard.DashboardScreen
+import com.praropp.moviesphere.presentation.navigation.BottomNavViewModel
+import com.praropp.moviesphere.presentation.navigation.components.BottomNavigationBar
+
+@Composable
+fun MainScreen(
+    viewModel: BottomNavViewModel = hiltViewModel(),
+    navController: NavHostController = rememberNavController()
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(state.currentRoute) {
+        if (navController.currentBackStackEntry?.destination?.route != state.currentRoute) {
+            navController.navigate(state.currentRoute) {
+                popUpTo(navController.graph.startDestinationId) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
+
+    Scaffold(
+        bottomBar = {
+            BottomNavigationBar(
+                items = state.navigationItems,
+                currentRoute = state.currentRoute,
+                onItemClick = viewModel::onNavigationItemClick
+            )
+        }
+    ) { paddingValues ->
+        NavHost(
+            navController = navController,
+            startDestination = "home",
+            modifier = Modifier.padding(paddingValues)
+        ) {
+            composable("home") { DashboardScreen() }
+            composable("clips") { PlaceholderScreen("Clips") }
+            composable("search") { PlaceholderScreen("Search") }
+            composable("my_netflix") { PlaceholderScreen("My Netflix") }
+        }
+    }
+}
+
+@Composable
+private fun PlaceholderScreen(title: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = title,
+            color = Color.White,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}

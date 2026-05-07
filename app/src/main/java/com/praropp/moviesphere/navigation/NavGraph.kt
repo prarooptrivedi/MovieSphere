@@ -6,7 +6,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import com.praropp.moviesphere.presentation.dashboard.DashboardScreen
+import com.praropp.moviesphere.presentation.main.MainScreen
 import com.praropp.moviesphere.presentation.login.LoginSideEffect
 import com.praropp.moviesphere.presentation.login.LoginScreen
 import com.praropp.moviesphere.presentation.login.LoginViewModel
@@ -84,6 +84,6 @@ fun NavGraphBuilder.profileRoute(
 
 fun NavGraphBuilder.dashboardRoute() {
     composable(route = Screen.Dashboard.route) {
-        DashboardScreen()
+        MainScreen()
     }
 }
