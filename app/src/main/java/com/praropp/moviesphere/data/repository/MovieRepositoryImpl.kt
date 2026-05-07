@@ -4,6 +4,7 @@ import com.praropp.moviesphere.data.mapper.toDomain
 import com.praropp.moviesphere.data.remote.api.TmdbApiService
 import com.praropp.moviesphere.di.IoDispatcher
 import com.praropp.moviesphere.domain.model.Movie
+import com.praropp.moviesphere.domain.model.MoviePage
 import com.praropp.moviesphere.domain.repository.MovieRepository
 import com.praropp.moviesphere.domain.util.Result
 import kotlinx.coroutines.CoroutineDispatcher
@@ -32,6 +33,60 @@ class MovieRepositoryImpl @Inject constructor(
                 Result.Error("No internet connection")
             } catch (e: Exception) {
                 Result.Error(e.message ?: "Failed to fetch movies")
+            }
+        }
+
+    override suspend fun getPopularMoviesPaged(page: Int): Result<MoviePage> =
+        withContext(ioDispatcher) {
+            try {
+                val dto = apiService.getPopularMovies(page)
+                Result.Success(
+                    MoviePage(
+                        movies = dto.results.map { it.toDomain() },
+                        currentPage = dto.page,
+                        totalPages = dto.totalPages,
+                    )
+                )
+            } catch (e: IOException) {
+                Result.Error("No internet connection")
+            } catch (e: Exception) {
+                Result.Error(e.message ?: "Failed to fetch popular movies")
+            }
+        }
+
+    override suspend fun getTopRatedMovies(page: Int): Result<MoviePage> =
+        withContext(ioDispatcher) {
+            try {
+                val dto = apiService.getTopRatedMovies(page)
+                Result.Success(
+                    MoviePage(
+                        movies = dto.results.map { it.toDomain() },
+                        currentPage = dto.page,
+                        totalPages = dto.totalPages,
+                    )
+                )
+            } catch (e: IOException) {
+                Result.Error("No internet connection")
+            } catch (e: Exception) {
+                Result.Error(e.message ?: "Failed to fetch top rated movies")
+            }
+        }
+
+    override suspend fun getUpcomingMovies(page: Int): Result<MoviePage> =
+        withContext(ioDispatcher) {
+            try {
+                val dto = apiService.getUpcomingMovies(page)
+                Result.Success(
+                    MoviePage(
+                        movies = dto.results.map { it.toDomain() },
+                        currentPage = dto.page,
+                        totalPages = dto.totalPages,
+                    )
+                )
+            } catch (e: IOException) {
+                Result.Error("No internet connection")
+            } catch (e: Exception) {
+                Result.Error(e.message ?: "Failed to fetch upcoming movies")
             }
         }
 }
