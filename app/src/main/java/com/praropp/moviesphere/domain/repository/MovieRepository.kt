@@ -9,4 +9,5 @@ interface MovieRepository {
     suspend fun getPopularMoviesPaged(page: Int): Result<MoviePage>
     suspend fun getUpcomingMovies(page: Int): Result<MoviePage>
     suspend fun getTopRatedMovies(page: Int): Result<MoviePage>
+    suspend fun getSimilarMovies(movieId: Int): Result<List<Movie>>
 }

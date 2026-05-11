@@ -20,14 +20,16 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.praropp.moviesphere.domain.model.Movie
 import com.praropp.moviesphere.presentation.dashboard.DashboardScreen
 import com.praropp.moviesphere.presentation.navigation.BottomNavViewModel
 import com.praropp.moviesphere.presentation.navigation.components.BottomNavigationBar
 
 @Composable
 fun MainScreen(
+    onMovieClick: (Movie) -> Unit = {},
     viewModel: BottomNavViewModel = hiltViewModel(),
-    navController: NavHostController = rememberNavController()
+    navController: NavHostController = rememberNavController(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -61,7 +63,7 @@ fun MainScreen(
                 // start/end intentionally 0 — content must reach screen edges
             )
         ) {
-            composable("home") { DashboardScreen() }
+            composable("home") { DashboardScreen(onMovieClick = onMovieClick) }
             composable("clips") { PlaceholderScreen("Clips") }
             composable("search") { PlaceholderScreen("Search") }
             composable("my_netflix") { PlaceholderScreen("My Netflix") }

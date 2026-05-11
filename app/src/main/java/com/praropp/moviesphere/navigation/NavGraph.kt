@@ -1,11 +1,15 @@
 package com.praropp.moviesphere.navigation
 
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.praropp.moviesphere.domain.model.Movie
+import com.praropp.moviesphere.presentation.detail.MovieDetailScreen
 import com.praropp.moviesphere.presentation.main.MainScreen
 import com.praropp.moviesphere.presentation.login.LoginSideEffect
 import com.praropp.moviesphere.presentation.login.LoginScreen
@@ -16,6 +20,7 @@ import com.praropp.moviesphere.presentation.profile.ProfileViewModel
 import com.praropp.moviesphere.presentation.signup.SignUpSideEffect
 import com.praropp.moviesphere.presentation.signup.SignUpScreen
 import com.praropp.moviesphere.presentation.signup.SignUpViewModel
+import com.praropp.moviesphere.presentation.util.LocalAnimatedVisibilityScope
 
 fun NavGraphBuilder.loginRoute(
     onNavigateToSignUp: () -> Unit,
@@ -82,8 +87,26 @@ fun NavGraphBuilder.profileRoute(
     }
 }
 
-fun NavGraphBuilder.dashboardRoute() {
+@OptIn(ExperimentalSharedTransitionApi::class)
+fun NavGraphBuilder.dashboardRoute(onMovieClick: (Movie) -> Unit) {
     composable(route = Screen.Dashboard.route) {
-        MainScreen()
+        CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+            MainScreen(onMovieClick = onMovieClick)
+        }
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+fun NavGraphBuilder.movieDetailRoute(
+    onNavigateBack: () -> Unit,
+    onMovieClick: (Movie) -> Unit,
+) {
+    composable(route = Screen.MovieDetail.route) {
+        CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+            MovieDetailScreen(
+                onBack = onNavigateBack,
+                onMovieClick = onMovieClick,
+            )
+        }
     }
 }

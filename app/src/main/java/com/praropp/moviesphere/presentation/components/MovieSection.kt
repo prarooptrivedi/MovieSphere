@@ -31,6 +31,7 @@ fun MovieSection(
     isLoadingMore: Boolean,
     hasMorePages: Boolean,
     onLoadMore: () -> Unit,
+    onMovieClick: (Movie) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -70,6 +71,7 @@ fun MovieSection(
                 MovieCard(
                     movie = movie,
                     rank = index + 1,
+                    onClick = { onMovieClick(movie) },
                 )
             }
 

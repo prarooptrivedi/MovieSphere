@@ -18,14 +18,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.praropp.moviesphere.navigation.AppNavHost
+import com.praropp.moviesphere.presentation.util.CurrentMovieStore
 import com.praropp.moviesphere.ui.splash.SplashScreen
 import com.praropp.moviesphere.ui.theme.MovieSphereTheme
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
+
+    @Inject lateinit var currentMovieStore: CurrentMovieStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -47,8 +51,9 @@ class MainActivity : ComponentActivity() {
                         SplashScreen(onSplashComplete = { showSplash = false })
                     } else {
                         AppNavHost(
-                            isLoggedIn = viewModel.isLoggedIn,
-                            modifier   = Modifier.fillMaxSize(),
+                            isLoggedIn         = viewModel.isLoggedIn,
+                            currentMovieStore  = currentMovieStore,
+                            modifier           = Modifier.fillMaxSize(),
                         )
                     }
                 }

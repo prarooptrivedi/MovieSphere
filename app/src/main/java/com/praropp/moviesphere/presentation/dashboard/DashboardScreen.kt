@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.praropp.moviesphere.domain.model.Movie
 import com.praropp.moviesphere.domain.model.MovieCategory
 import com.praropp.moviesphere.presentation.components.CategoryChips
 import com.praropp.moviesphere.presentation.components.HomeHeader
@@ -28,7 +29,8 @@ import com.praropp.moviesphere.presentation.components.MovieSection
 
 @Composable
 fun DashboardScreen(
-    viewModel: DashboardViewModel = hiltViewModel()
+    onMovieClick: (Movie) -> Unit = {},
+    viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedCategory by remember { mutableStateOf(MovieCategory.Popular) }
@@ -54,7 +56,11 @@ fun DashboardScreen(
         val bannerModifier = Modifier.padding(horizontal = 16.dp)
         when {
             uiState.isLoading            -> MovieBannerLoading(modifier = bannerModifier)
-            uiState.bannerMovie != null  -> MovieBanner(movie = uiState.bannerMovie!!, modifier = bannerModifier)
+            uiState.bannerMovie != null  -> MovieBanner(
+                movie = uiState.bannerMovie!!,
+                onMoreInfoClick = { onMovieClick(uiState.bannerMovie!!) },
+                modifier = bannerModifier,
+            )
             uiState.errorMessage != null -> MovieBannerError(message = uiState.errorMessage!!, modifier = bannerModifier)
         }
 
@@ -68,6 +74,7 @@ fun DashboardScreen(
                 isLoadingMore = uiState.isLoadingMoreUpcoming,
                 hasMorePages = uiState.upcomingPage < uiState.upcomingTotalPages,
                 onLoadMore = viewModel::loadMoreUpcoming,
+                onMovieClick = onMovieClick,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
             Spacer(modifier = Modifier.height(28.dp))
@@ -81,6 +88,7 @@ fun DashboardScreen(
                 isLoadingMore = uiState.isLoadingMorePopular,
                 hasMorePages = uiState.popularPage < uiState.popularTotalPages,
                 onLoadMore = viewModel::loadMorePopular,
+                onMovieClick = onMovieClick,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
             Spacer(modifier = Modifier.height(28.dp))
@@ -94,6 +102,7 @@ fun DashboardScreen(
                 isLoadingMore = uiState.isLoadingMoreUpcoming,
                 hasMorePages = uiState.upcomingPage < uiState.upcomingTotalPages,
                 onLoadMore = viewModel::loadMoreUpcoming,
+                onMovieClick = onMovieClick,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
             Spacer(modifier = Modifier.height(28.dp))
@@ -107,6 +116,7 @@ fun DashboardScreen(
                 isLoadingMore = uiState.isLoadingMoreTopRated,
                 hasMorePages = uiState.topRatedPage < uiState.topRatedTotalPages,
                 onLoadMore = viewModel::loadMoreTopRated,
+                onMovieClick = onMovieClick,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
         }

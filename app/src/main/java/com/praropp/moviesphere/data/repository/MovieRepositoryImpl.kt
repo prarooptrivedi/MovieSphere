@@ -72,6 +72,18 @@ class MovieRepositoryImpl @Inject constructor(
             }
         }
 
+    override suspend fun getSimilarMovies(movieId: Int): Result<List<Movie>> =
+        withContext(ioDispatcher) {
+            try {
+                val dto = apiService.getSimilarMovies(movieId)
+                Result.Success(dto.results.map { it.toDomain() })
+            } catch (e: IOException) {
+                Result.Error("No internet connection")
+            } catch (e: Exception) {
+                Result.Error(e.message ?: "Failed to fetch similar movies")
+            }
+        }
+
     override suspend fun getUpcomingMovies(page: Int): Result<MoviePage> =
         withContext(ioDispatcher) {
             try {

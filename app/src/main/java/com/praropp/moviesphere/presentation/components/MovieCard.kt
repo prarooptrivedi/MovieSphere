@@ -1,5 +1,6 @@
 package com.praropp.moviesphere.presentation.components
 
+import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -26,9 +27,12 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.praropp.moviesphere.domain.model.Movie
+import com.praropp.moviesphere.presentation.util.LocalAnimatedVisibilityScope
+import com.praropp.moviesphere.presentation.util.LocalSharedTransitionScope
 
 private const val POSTER_BASE = "https://image.tmdb.org/t/p/w500"
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun MovieCard(
     movie: Movie,
@@ -41,15 +45,27 @@ fun MovieCard(
             ?: movie.backdropPath?.let { "https://image.tmdb.org/t/p/w780$it" }
     }
 
+    val sts = LocalSharedTransitionScope.current
+    val avs = LocalAnimatedVisibilityScope.current
+
+    val sharedModifier = if (sts != null && avs != null) {
+        with(sts) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState("movie_${movie.id}"),
+                animatedVisibilityScope = avs,
+            )
+        }
+    } else Modifier
+
     Box(
         modifier = modifier
+            .then(sharedModifier)
             .width(135.dp)
             .height(200.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(Color(0xFF1C1C1C))
             .clickable(onClick = onClick)
     ) {
-        // Poster image
         AsyncImage(
             model = ImageRequest.Builder(LocalContext.current)
                 .data(imageUrl)
@@ -74,7 +90,6 @@ fun MovieCard(
                 )
         )
 
-        // Title at bottom
         Text(
             text = movie.title,
             color = Color.White,
@@ -88,7 +103,6 @@ fun MovieCard(
                 .padding(horizontal = 8.dp, vertical = 8.dp)
         )
 
-        // TOP 10 badge
         if (rank != null && rank <= 10) {
             Column(
                 modifier = Modifier

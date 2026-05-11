@@ -32,4 +32,11 @@ interface TmdbApiService {
     suspend fun getTrendingMovies(
         @Path("time_window") timeWindow: String = "day",
     ): MovieListResponseDto
+
+    // ── Detail ────────────────────────────────────────────────────────────
+    @GET("movie/{movieId}/similar")
+    suspend fun getSimilarMovies(
+        @Path("movieId") movieId: Int,
+        @Query("page") page: Int = 1,
+    ): MovieListResponseDto
 }
