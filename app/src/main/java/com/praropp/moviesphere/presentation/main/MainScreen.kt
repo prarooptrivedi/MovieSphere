@@ -24,6 +24,7 @@ import com.praropp.moviesphere.domain.model.Movie
 import com.praropp.moviesphere.presentation.dashboard.DashboardScreen
 import com.praropp.moviesphere.presentation.navigation.BottomNavViewModel
 import com.praropp.moviesphere.presentation.navigation.components.BottomNavigationBar
+import com.praropp.moviesphere.presentation.search.SearchScreen
 
 @Composable
 fun MainScreen(
@@ -65,7 +66,7 @@ fun MainScreen(
         ) {
             composable("home") { DashboardScreen(onMovieClick = onMovieClick) }
             composable("clips") { PlaceholderScreen("Clips") }
-            composable("search") { PlaceholderScreen("Search") }
+            composable("search") { SearchScreen() }
             composable("my_netflix") { PlaceholderScreen("My Netflix") }
         }
     }
