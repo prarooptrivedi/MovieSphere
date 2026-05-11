@@ -1,9 +1,11 @@
 package com.praropp.moviesphere.di
 
 import com.praropp.moviesphere.BuildConfig
+import com.praropp.moviesphere.data.remote.api.PexelsApiService
 import com.praropp.moviesphere.data.remote.api.TmdbApiService
 import com.praropp.moviesphere.data.remote.interceptor.AuthInterceptor
 import com.praropp.moviesphere.data.remote.interceptor.NetworkMonitorInterceptor
+import com.praropp.moviesphere.data.remote.interceptor.PexelsAuthInterceptor
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import dagger.Module
@@ -15,6 +17,7 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import java.util.concurrent.TimeUnit
+import javax.inject.Named
 import javax.inject.Singleton
 
 @Module
@@ -65,4 +68,39 @@ object NetworkModule {
     @Singleton
     fun provideTmdbApiService(retrofit: Retrofit): TmdbApiService =
         retrofit.create(TmdbApiService::class.java)
+
+    // ── Pexels ───────────────────────────────────────────────────────────────
+
+    @Provides
+    @Singleton
+    @Named("pexels")
+    fun providePexelsOkHttpClient(
+        networkMonitorInterceptor: NetworkMonitorInterceptor,
+        pexelsAuthInterceptor: PexelsAuthInterceptor,
+        loggingInterceptor: HttpLoggingInterceptor,
+    ): OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(networkMonitorInterceptor)
+        .addInterceptor(pexelsAuthInterceptor)
+        .addInterceptor(loggingInterceptor)
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .build()
+
+    @Provides
+    @Singleton
+    @Named("pexels")
+    fun providePexelsRetrofit(
+        @Named("pexels") okHttpClient: OkHttpClient,
+        moshi: Moshi,
+    ): Retrofit = Retrofit.Builder()
+        .baseUrl("https://api.pexels.com/videos/")
+        .client(okHttpClient)
+        .addConverterFactory(MoshiConverterFactory.create(moshi))
+        .build()
+
+    @Provides
+    @Singleton
+    fun providePexelsApiService(@Named("pexels") retrofit: Retrofit): PexelsApiService =
+        retrofit.create(PexelsApiService::class.java)
 }

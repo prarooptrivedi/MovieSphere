@@ -21,6 +21,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.praropp.moviesphere.domain.model.Movie
+import com.praropp.moviesphere.presentation.clips.ClipsScreen
 import com.praropp.moviesphere.presentation.dashboard.DashboardScreen
 import com.praropp.moviesphere.presentation.navigation.BottomNavViewModel
 import com.praropp.moviesphere.presentation.navigation.components.BottomNavigationBar
@@ -65,7 +66,7 @@ fun MainScreen(
             )
         ) {
             composable("home") { DashboardScreen(onMovieClick = onMovieClick) }
-            composable("clips") { PlaceholderScreen("Clips") }
+            composable("clips") { ClipsScreen() }
             composable("search") { SearchScreen() }
             composable("my_netflix") { PlaceholderScreen("My Netflix") }
         }

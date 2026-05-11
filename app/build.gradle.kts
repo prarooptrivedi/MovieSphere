@@ -87,6 +87,9 @@ dependencies {
     // Image
     implementation(libs.bundles.coil)
 
+    // Media3 ExoPlayer
+    implementation(libs.bundles.media3)
+
     // Room
     implementation(libs.bundles.room)
     ksp(libs.room.compiler)
