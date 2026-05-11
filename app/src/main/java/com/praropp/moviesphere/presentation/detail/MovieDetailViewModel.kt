@@ -27,11 +27,33 @@ class MovieDetailViewModel @Inject constructor(
         if (movie != null) {
             _uiState.update { it.copy(movie = movie) }
             loadSimilarMovies(movie.id)
+            loadCast(movie.id)
+            loadAudioAndSubtitles(movie.id)
         }
     }
 
     fun toggleWatchlist() {
         _uiState.update { it.copy(isInWatchlist = !it.isInWatchlist) }
+    }
+
+    private fun loadAudioAndSubtitles(movieId: Int) {
+        viewModelScope.launch {
+            when (val result = movieRepository.getAudioAndSubtitles(movieId)) {
+                is Result.Success -> _uiState.update { it.copy(audioSubtitleInfo = result.data) }
+                is Result.Error   -> Unit  // section stays hidden if unavailable
+                Result.Loading    -> Unit
+            }
+        }
+    }
+
+    private fun loadCast(movieId: Int) {
+        viewModelScope.launch {
+            when (val result = movieRepository.getMovieCredits(movieId)) {
+                is Result.Success -> _uiState.update { it.copy(cast = result.data) }
+                is Result.Error   -> Unit  // section stays hidden if credits unavailable
+                Result.Loading    -> Unit
+            }
+        }
     }
 
     private fun loadSimilarMovies(movieId: Int) {

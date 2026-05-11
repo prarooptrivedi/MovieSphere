@@ -18,7 +18,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.praropp.moviesphere.domain.model.Movie
 import com.praropp.moviesphere.presentation.detail.composables.DetailActionButtons
+import com.praropp.moviesphere.presentation.detail.composables.DetailAudioSubtitleSection
 import com.praropp.moviesphere.presentation.detail.composables.DetailBackdrop
+import com.praropp.moviesphere.presentation.detail.composables.DetailCastSection
 import com.praropp.moviesphere.presentation.detail.composables.DetailHeaderInfo
 import com.praropp.moviesphere.presentation.detail.composables.DetailSimilarMovies
 
@@ -77,6 +79,33 @@ fun MovieDetailScreen(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
+            }
+        }
+
+        // ── Cast ────────────────────────────────────────────────────────────
+        if (uiState.cast.isNotEmpty()) {
+            item {
+                Spacer(modifier = Modifier.height(28.dp))
+                DetailCastSection(
+                    cast = uiState.cast,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+            }
+        }
+
+        // ── Audio & Subtitles ───────────────────────────────────────────────
+        uiState.audioSubtitleInfo?.let { info ->
+            val hasAudio     = info.audioLanguages.isNotEmpty()
+            val hasSubtitles = info.subtitleLanguages.isNotEmpty()
+            if (hasAudio || hasSubtitles) {
+                item {
+                    Spacer(modifier = Modifier.height(28.dp))
+                    DetailAudioSubtitleSection(
+                        audioLanguages    = info.audioLanguages,
+                        subtitleLanguages = info.subtitleLanguages,
+                        modifier          = Modifier.padding(horizontal = 20.dp),
+                    )
+                }
             }
         }
 

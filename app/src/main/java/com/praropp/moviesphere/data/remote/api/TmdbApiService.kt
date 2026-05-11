@@ -1,6 +1,9 @@
 package com.praropp.moviesphere.data.remote.api
 
+import com.praropp.moviesphere.data.remote.dto.CreditsResponseDto
+import com.praropp.moviesphere.data.remote.dto.MovieDetailsDto
 import com.praropp.moviesphere.data.remote.dto.MovieListResponseDto
+import com.praropp.moviesphere.data.remote.dto.TranslationsResponseDto
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -39,4 +42,19 @@ interface TmdbApiService {
         @Path("movieId") movieId: Int,
         @Query("page") page: Int = 1,
     ): MovieListResponseDto
+
+    @GET("movie/{movieId}/credits")
+    suspend fun getMovieCredits(
+        @Path("movieId") movieId: Int,
+    ): CreditsResponseDto
+
+    @GET("movie/{movieId}")
+    suspend fun getMovieDetails(
+        @Path("movieId") movieId: Int,
+    ): MovieDetailsDto
+
+    @GET("movie/{movieId}/translations")
+    suspend fun getMovieTranslations(
+        @Path("movieId") movieId: Int,
+    ): TranslationsResponseDto
 }

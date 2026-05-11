@@ -1,6 +1,8 @@
 package com.praropp.moviesphere.data.repository
 
 import com.praropp.moviesphere.data.mapper.toDomain
+import com.praropp.moviesphere.domain.model.AudioSubtitleInfo
+import com.praropp.moviesphere.domain.model.Cast
 import com.praropp.moviesphere.data.remote.api.TmdbApiService
 import com.praropp.moviesphere.di.IoDispatcher
 import com.praropp.moviesphere.domain.model.Movie
@@ -8,6 +10,7 @@ import com.praropp.moviesphere.domain.model.MoviePage
 import com.praropp.moviesphere.domain.repository.MovieRepository
 import com.praropp.moviesphere.domain.util.Result
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import javax.inject.Inject
@@ -69,6 +72,52 @@ class MovieRepositoryImpl @Inject constructor(
                 Result.Error("No internet connection")
             } catch (e: Exception) {
                 Result.Error(e.message ?: "Failed to fetch top rated movies")
+            }
+        }
+
+    override suspend fun getAudioAndSubtitles(movieId: Int): Result<AudioSubtitleInfo> =
+        withContext(ioDispatcher) {
+            try {
+                // Fetch both endpoints in parallel
+                val detailsDeferred      = async { apiService.getMovieDetails(movieId) }
+                val translationsDeferred = async { apiService.getMovieTranslations(movieId) }
+
+                val details      = detailsDeferred.await()
+                val translations = translationsDeferred.await()
+
+                val audio = details.spokenLanguages
+                    .map { it.englishName.ifBlank { it.name } }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+
+                val subtitles = translations.translations
+                    .map { it.englishName.ifBlank { it.name } }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .sorted()
+
+                Result.Success(AudioSubtitleInfo(audioLanguages = audio, subtitleLanguages = subtitles))
+            } catch (e: IOException) {
+                Result.Error("No internet connection")
+            } catch (e: Exception) {
+                Result.Error(e.message ?: "Failed to fetch audio/subtitle info")
+            }
+        }
+
+    override suspend fun getMovieCredits(movieId: Int): Result<List<Cast>> =
+        withContext(ioDispatcher) {
+            try {
+                val dto = apiService.getMovieCredits(movieId)
+                // Keep billed cast only (order < 20) and drop entries with no profile photo
+                val cast = dto.cast
+                    .filter { it.order < 20 }
+                    .sortedBy { it.order }
+                    .map { it.toDomain() }
+                Result.Success(cast)
+            } catch (e: IOException) {
+                Result.Error("No internet connection")
+            } catch (e: Exception) {
+                Result.Error(e.message ?: "Failed to fetch credits")
             }
         }
 
