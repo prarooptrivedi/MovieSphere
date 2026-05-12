@@ -2,6 +2,8 @@ package com.praropp.moviesphere.presentation.clips.components
 
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -71,22 +73,13 @@ fun ClipPlayer(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (!videoReady) {
-            AsyncImage(
-                model              = clip.thumbnailUrl,
-                contentDescription = null,
-                contentScale       = ContentScale.Crop,
-                modifier           = Modifier.fillMaxSize(),
-            )
-        }
-
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
-                    player      = exoPlayer
+                    player        = exoPlayer
                     useController = false
-                    resizeMode  = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    layoutParams = FrameLayout.LayoutParams(
+                    resizeMode    = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    layoutParams  = FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
@@ -95,5 +88,18 @@ fun ClipPlayer(
             update   = { it.player = exoPlayer },
             modifier = Modifier.fillMaxSize(),
         )
+
+        // Thumbnail sits on top of the player; fades out once the first frame renders
+        AnimatedVisibility(
+            visible = !videoReady,
+            exit    = fadeOut(),
+        ) {
+            AsyncImage(
+                model              = clip.thumbnailUrl,
+                contentDescription = null,
+                contentScale       = ContentScale.Crop,
+                modifier           = Modifier.fillMaxSize(),
+            )
+        }
     }
 }

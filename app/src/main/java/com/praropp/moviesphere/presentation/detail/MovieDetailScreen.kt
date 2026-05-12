@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
@@ -38,12 +39,14 @@ fun MovieDetailScreen(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
+            .navigationBarsPadding()
     ) {
         // ── Backdrop image with gradient + back button ──────────────────────
         item {
             DetailBackdrop(
                 movie = movie,
                 onBack = onBack,
+                trailerKey = uiState.trailerKey,
             )
         }
 

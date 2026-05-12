@@ -14,4 +14,5 @@ interface MovieRepository {
     suspend fun getSimilarMovies(movieId: Int): Result<List<Movie>>
     suspend fun getMovieCredits(movieId: Int): Result<List<Cast>>
     suspend fun getAudioAndSubtitles(movieId: Int): Result<AudioSubtitleInfo>
+    suspend fun getMovieTrailerKey(movieId: Int): Result<String?>
 }

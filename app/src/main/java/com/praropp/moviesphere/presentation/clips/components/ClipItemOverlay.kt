@@ -55,7 +55,7 @@ fun ClipItemOverlay(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 16.dp, end = 80.dp, bottom = 88.dp),
+                .padding(start = 16.dp, end = 80.dp, bottom = 32.dp),
         ) {
             Text(
                 text       = "@${clip.authorName}",
@@ -76,7 +76,7 @@ fun ClipItemOverlay(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 12.dp, bottom = 88.dp),
+                .padding(end = 12.dp, bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

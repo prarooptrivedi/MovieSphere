@@ -25,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,7 +40,6 @@ fun ClipsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
-    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
 
     val activeIndex by remember { derivedStateOf { listState.firstVisibleItemIndex } }
 
@@ -63,11 +61,7 @@ fun ClipsScreen(
                 items = uiState.clips,
                 key   = { _, clip -> clip.id },
             ) { index, clip ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(screenHeight),
-                ) {
+                Box(modifier = Modifier.fillParentMaxSize()) {
                     ClipPlayer(
                         clip     = clip,
                         isActive = index == activeIndex,
@@ -87,8 +81,7 @@ fun ClipsScreen(
                 item(key = "loading_more") {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(screenHeight)
+                            .fillParentMaxSize()
                             .background(Color.Black),
                         contentAlignment = Alignment.Center,
                     ) {

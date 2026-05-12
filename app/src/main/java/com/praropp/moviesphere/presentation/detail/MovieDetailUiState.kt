@@ -11,4 +11,5 @@ data class MovieDetailUiState(
     val similarMovies: List<Movie> = emptyList(),
     val isLoadingSimilar: Boolean = false,
     val isInWatchlist: Boolean = false,
+    val trailerKey: String? = null,
 )

@@ -121,6 +121,23 @@ class MovieRepositoryImpl @Inject constructor(
             }
         }
 
+    override suspend fun getMovieTrailerKey(movieId: Int): Result<String?> =
+        withContext(ioDispatcher) {
+            try {
+                val videos = apiService.getMovieVideos(movieId).results
+                    .filter { it.site == "YouTube" }
+                val key = videos.firstOrNull { it.official && it.type == "Teaser" }?.key
+                    ?: videos.firstOrNull { it.official && it.type == "Trailer" }?.key
+                    ?: videos.firstOrNull { it.type == "Teaser" }?.key
+                    ?: videos.firstOrNull { it.type == "Trailer" }?.key
+                Result.Success(key)
+            } catch (e: IOException) {
+                Result.Error("No internet connection")
+            } catch (e: Exception) {
+                Result.Error(e.message ?: "Failed to fetch trailer")
+            }
+        }
+
     override suspend fun getSimilarMovies(movieId: Int): Result<List<Movie>> =
         withContext(ioDispatcher) {
             try {

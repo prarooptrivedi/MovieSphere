@@ -1,8 +1,10 @@
 package com.praropp.moviesphere.presentation.detail.composables
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -30,6 +33,7 @@ import coil.request.ImageRequest
 import com.praropp.moviesphere.domain.model.Movie
 import com.praropp.moviesphere.presentation.util.LocalAnimatedVisibilityScope
 import com.praropp.moviesphere.presentation.util.LocalSharedTransitionScope
+import timber.log.Timber
 
 private const val TMDB_BACKDROP_BASE = "https://image.tmdb.org/t/p/w1280"
 private const val TMDB_POSTER_BASE = "https://image.tmdb.org/t/p/w780"
@@ -39,6 +43,7 @@ private const val TMDB_POSTER_BASE = "https://image.tmdb.org/t/p/w780"
 fun DetailBackdrop(
     movie: Movie,
     onBack: () -> Unit,
+    trailerKey: String?,
     modifier: Modifier = Modifier,
 ) {
     val backdropHeight = (LocalConfiguration.current.screenHeightDp * 0.55f).dp
@@ -60,6 +65,8 @@ fun DetailBackdrop(
         }
     } else Modifier
 
+    val context = LocalContext.current
+
     Box(
         modifier = modifier
             .then(sharedModifier)
@@ -67,8 +74,9 @@ fun DetailBackdrop(
             .height(backdropHeight)
             .background(Color(0xFF111111))
     ) {
+        // ── Backdrop image ──────────────────────────────────────────────────
         AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
+            model = ImageRequest.Builder(context)
                 .data(imageUrl)
                 .crossfade(true)
                 .build(),
@@ -92,6 +100,36 @@ fun DetailBackdrop(
                     )
                 )
         )
+
+        // Play button — opens YouTube in browser/app
+        if (trailerKey != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable {
+                        val url = "https://www.youtube.com/watch?v=$trailerKey"
+                        Timber.d("DetailBackdrop: opening trailer → $url")
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = "Play trailer",
+                        tint = Color.White,
+                        modifier = Modifier.size(40.dp)
+                    )
+                }
+            }
+        }
 
         // Back button
         IconButton(
