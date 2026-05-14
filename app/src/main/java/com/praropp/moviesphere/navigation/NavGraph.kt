@@ -88,10 +88,16 @@ fun NavGraphBuilder.profileRoute(
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
-fun NavGraphBuilder.dashboardRoute(onMovieClick: (Movie) -> Unit) {
+fun NavGraphBuilder.dashboardRoute(
+    onMovieClick: (Movie) -> Unit,
+    currentTabRoute: String,
+) {
     composable(route = Screen.Dashboard.route) {
         CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
-            MainScreen(onMovieClick = onMovieClick)
+            MainScreen(
+                currentTabRoute = currentTabRoute,
+                onMovieClick = onMovieClick,
+            )
         }
     }
 }
