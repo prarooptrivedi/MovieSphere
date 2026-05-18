@@ -1,6 +1,10 @@
 package com.praropp.moviesphere
 
+import android.app.PictureInPictureParams
+import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.praropp.moviesphere.navigation.AppNavHost
 import com.praropp.moviesphere.presentation.util.CurrentMovieStore
+import com.praropp.moviesphere.presentation.util.PipState
 import com.praropp.moviesphere.ui.splash.SplashScreen
 import com.praropp.moviesphere.ui.theme.MovieSphereTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -30,6 +35,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     @Inject lateinit var currentMovieStore: CurrentMovieStore
+    @Inject lateinit var pipState: PipState
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -59,5 +65,29 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            pipState.isPlayerActive.value &&
+            !isInPictureInPictureMode
+        ) {
+            runCatching {
+                enterPictureInPictureMode(
+                    PictureInPictureParams.Builder()
+                        .setAspectRatio(Rational(16, 9))
+                        .build()
+                )
+            }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pipState.setInPip(isInPictureInPictureMode)
     }
 }

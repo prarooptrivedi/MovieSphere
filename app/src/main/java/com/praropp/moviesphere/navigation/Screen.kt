@@ -6,4 +6,5 @@ sealed class Screen(val route: String) {
     data object Profile     : Screen("profile")
     data object Dashboard   : Screen("dashboard")
     data object MovieDetail : Screen("movie_detail")
+    data object VideoPlayer : Screen("video_player")
 }

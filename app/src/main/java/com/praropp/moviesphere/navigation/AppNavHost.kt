@@ -37,6 +37,10 @@ fun AppNavHost(
         navController.navigate(Screen.MovieDetail.route)
     }
 
+    val navigateToPlayer: () -> Unit = {
+        navController.navigate(Screen.VideoPlayer.route)
+    }
+
     val bottomNavViewModel: BottomNavViewModel = hiltViewModel()
     val bottomNavState by bottomNavViewModel.state.collectAsStateWithLifecycle()
 
@@ -87,6 +91,10 @@ fun AppNavHost(
                         movieDetailRoute(
                             onNavigateBack = { navController.popBackStack() },
                             onMovieClick   = navigateToDetail,
+                            onPlayClick    = navigateToPlayer,
+                        )
+                        videoPlayerRoute(
+                            onBack = { navController.popBackStack() },
                         )
                     }
                 }

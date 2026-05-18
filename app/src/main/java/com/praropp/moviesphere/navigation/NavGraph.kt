@@ -11,6 +11,7 @@ import androidx.navigation.compose.composable
 import com.praropp.moviesphere.domain.model.Movie
 import com.praropp.moviesphere.presentation.detail.MovieDetailScreen
 import com.praropp.moviesphere.presentation.main.MainScreen
+import com.praropp.moviesphere.presentation.player.VideoPlayerScreen
 import com.praropp.moviesphere.presentation.login.LoginSideEffect
 import com.praropp.moviesphere.presentation.login.LoginScreen
 import com.praropp.moviesphere.presentation.login.LoginViewModel
@@ -106,13 +107,23 @@ fun NavGraphBuilder.dashboardRoute(
 fun NavGraphBuilder.movieDetailRoute(
     onNavigateBack: () -> Unit,
     onMovieClick: (Movie) -> Unit,
+    onPlayClick: () -> Unit,
 ) {
     composable(route = Screen.MovieDetail.route) {
         CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
             MovieDetailScreen(
                 onBack = onNavigateBack,
                 onMovieClick = onMovieClick,
+                onPlayClick = onPlayClick,
             )
         }
+    }
+}
+
+fun NavGraphBuilder.videoPlayerRoute(
+    onBack: () -> Unit,
+) {
+    composable(route = Screen.VideoPlayer.route) {
+        VideoPlayerScreen(onBack = onBack)
     }
 }

@@ -29,6 +29,7 @@ import com.praropp.moviesphere.presentation.detail.composables.DetailSimilarMovi
 fun MovieDetailScreen(
     onBack: () -> Unit,
     onMovieClick: (Movie) -> Unit,
+    onPlayClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MovieDetailViewModel = hiltViewModel(),
 ) {
@@ -62,7 +63,7 @@ fun MovieDetailScreen(
         item {
             DetailActionButtons(
                 isInWatchlist = uiState.isInWatchlist,
-                onPlayClick = {},
+                onPlayClick = onPlayClick,
                 onDownloadClick = {},
                 onWatchlistClick = viewModel::toggleWatchlist,
                 modifier = Modifier.padding(horizontal = 20.dp),
