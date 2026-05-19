@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo
 import android.media.AudioManager
 import android.os.Build
 import android.util.Rational
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -87,6 +88,12 @@ fun VideoPlayerScreen(
         onDispose { activity?.requestedOrientation = previous }
     }
 
+    DisposableEffect(Unit) {
+        val window = (context as? Activity)?.window
+        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+
     val view = LocalView.current
     DisposableEffect(view) {
         val window = (context as? Activity)?.window
@@ -126,6 +133,7 @@ fun VideoPlayerScreen(
     ) {
         PlayerSurface(
             player = viewModel.player,
+            subtitlesActive = uiState.subtitlesActive,
             onAdViewGroupReady = viewModel::bindAdViewGroup,
             modifier = Modifier.fillMaxSize(),
         )

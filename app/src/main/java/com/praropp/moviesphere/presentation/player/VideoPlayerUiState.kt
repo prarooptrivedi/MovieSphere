@@ -22,4 +22,5 @@ data class VideoPlayerUiState(
     val tracks: Tracks = Tracks.EMPTY,
     val activeSheet: ActiveSheet = ActiveSheet.None,
     val adCuePointsMs: List<Long> = emptyList(),
+    val subtitlesActive: Boolean = false,
 )

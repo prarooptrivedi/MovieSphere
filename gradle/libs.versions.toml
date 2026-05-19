@@ -20,6 +20,8 @@ coil = "2.7.0"
 
 room = "2.6.1"
 datastore = "1.1.1"
+work = "2.10.0"
+androidxHilt = "1.2.0"
 timber = "5.0.1"
 securityCrypto = "1.1.0-alpha06"
 paging = "3.3.5"
@@ -88,6 +90,11 @@ room-compiler = { group = "androidx.room", name = "room-compiler", version.ref =
 # DataStore
 datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 
+# WorkManager
+androidx-work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
+androidx-hilt-work = { group = "androidx.hilt", name = "hilt-work", version.ref = "androidxHilt" }
+androidx-hilt-compiler = { group = "androidx.hilt", name = "hilt-compiler", version.ref = "androidxHilt" }
+
 # Paging
 paging-runtime = { group = "androidx.paging", name = "paging-runtime", version.ref = "paging" }
 paging-compose = { group = "androidx.paging", name = "paging-compose", version.ref = "paging" }
@@ -155,4 +162,8 @@ media3 = [
 coroutines = [
     "kotlinx-coroutines-android",
     "kotlinx-coroutines-core",
+]
+work = [
+    "androidx-work-runtime",
+    "androidx-hilt-work",
 ]

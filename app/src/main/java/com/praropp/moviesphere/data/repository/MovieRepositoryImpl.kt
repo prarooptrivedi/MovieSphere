@@ -1,6 +1,10 @@
 package com.praropp.moviesphere.data.repository
 
+import com.praropp.moviesphere.data.local.db.MovieDao
+import com.praropp.moviesphere.data.local.entity.MovieEntity
+import com.praropp.moviesphere.data.local.preferences.AppPreferences
 import com.praropp.moviesphere.data.mapper.toDomain
+import com.praropp.moviesphere.data.mapper.toEntity
 import com.praropp.moviesphere.domain.model.AudioSubtitleInfo
 import com.praropp.moviesphere.domain.model.Cast
 import com.praropp.moviesphere.data.remote.api.TmdbApiService
@@ -11,7 +15,12 @@ import com.praropp.moviesphere.domain.repository.MovieRepository
 import com.praropp.moviesphere.domain.util.Result
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,8 +28,106 @@ import javax.inject.Singleton
 @Singleton
 class MovieRepositoryImpl @Inject constructor(
     private val apiService: TmdbApiService,
+    private val movieDao: MovieDao,
+    private val appPreferences: AppPreferences,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : MovieRepository {
+
+    override fun observePopularMovies(): Flow<List<Movie>> =
+        observeCachedList(
+            listType = MovieEntity.LIST_TYPE_POPULAR,
+            lastSyncReader = appPreferences::getPopularMoviesLastSync,
+            refresher = ::refreshPopularMovies,
+            label = "popular",
+        )
+
+    override fun observeUpcomingMovies(): Flow<List<Movie>> =
+        observeCachedList(
+            listType = MovieEntity.LIST_TYPE_UPCOMING,
+            lastSyncReader = appPreferences::getUpcomingMoviesLastSync,
+            refresher = ::refreshUpcomingMovies,
+            label = "upcoming",
+        )
+
+    override fun observeTopRatedMovies(): Flow<List<Movie>> =
+        observeCachedList(
+            listType = MovieEntity.LIST_TYPE_TOP_RATED,
+            lastSyncReader = appPreferences::getTopRatedMoviesLastSync,
+            refresher = ::refreshTopRatedMovies,
+            label = "top_rated",
+        )
+
+    override suspend fun refreshPopularMovies(): Result<Unit> =
+        refreshCachedList(
+            listType = MovieEntity.LIST_TYPE_POPULAR,
+            fetchPageOne = { apiService.getPopularMovies(page = 1) },
+            saveLastSync = appPreferences::savePopularMoviesLastSync,
+            errorLabel = "popular movies",
+        )
+
+    override suspend fun refreshUpcomingMovies(): Result<Unit> =
+        refreshCachedList(
+            listType = MovieEntity.LIST_TYPE_UPCOMING,
+            fetchPageOne = { apiService.getUpcomingMovies(page = 1) },
+            saveLastSync = appPreferences::saveUpcomingMoviesLastSync,
+            errorLabel = "upcoming movies",
+        )
+
+    override suspend fun refreshTopRatedMovies(): Result<Unit> =
+        refreshCachedList(
+            listType = MovieEntity.LIST_TYPE_TOP_RATED,
+            fetchPageOne = { apiService.getTopRatedMovies(page = 1) },
+            saveLastSync = appPreferences::saveTopRatedMoviesLastSync,
+            errorLabel = "top rated movies",
+        )
+
+    // Cache-first emission with TTL-gated background refresh. The Flow keeps
+    // streaming cache values; once refresh writes to Room, the DAO emits again
+    // silently — the UI just sees the next list and crossfades.
+    private fun observeCachedList(
+        listType: String,
+        lastSyncReader: suspend () -> Long,
+        refresher: suspend () -> Result<Unit>,
+        label: String,
+    ): Flow<List<Movie>> =
+        movieDao.observeByListType(listType)
+            .map { entities -> entities.map { it.toDomain() } }
+            .onStart {
+                val lastSync = lastSyncReader()
+                val stale = System.currentTimeMillis() - lastSync > CACHE_TTL_MS
+                if (stale || movieDao.countByListType(listType) == 0) {
+                    val result = refresher()
+                    if (result is Result.Error) {
+                        Timber.w("$label refresh failed silently: ${result.message}")
+                    }
+                }
+            }
+            .flowOn(ioDispatcher)
+
+    private suspend fun refreshCachedList(
+        listType: String,
+        fetchPageOne: suspend () -> com.praropp.moviesphere.data.remote.dto.MovieListResponseDto,
+        saveLastSync: suspend (Long) -> Unit,
+        errorLabel: String,
+    ): Result<Unit> = withContext(ioDispatcher) {
+        try {
+            val dto = fetchPageOne()
+            val entities = dto.results
+                .filter { it.backdropPath != null }
+                .take(CACHE_LIMIT_PER_LIST)
+                .mapIndexed { index, movieDto ->
+                    movieDto.toDomain().toEntity(listType = listType, displayOrder = index)
+                }
+            movieDao.replaceListType(listType, entities)
+            saveLastSync(System.currentTimeMillis())
+            Result.Success(Unit)
+        } catch (e: IOException) {
+            Result.Error("No internet connection")
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to refresh %s", errorLabel)
+            Result.Error(e.message ?: "Failed to refresh $errorLabel")
+        }
+    }
 
     override suspend fun getPopularMovies(): Result<List<Movie>> =
         withContext(ioDispatcher) {
@@ -167,4 +274,10 @@ class MovieRepositoryImpl @Inject constructor(
                 Result.Error(e.message ?: "Failed to fetch upcoming movies")
             }
         }
+
+    companion object {
+        // 30-minute TTL — fresh enough for "trending today", cheap enough to skip on revisit.
+        private const val CACHE_TTL_MS = 30L * 60L * 1000L
+        private const val CACHE_LIMIT_PER_LIST = 20
+    }
 }

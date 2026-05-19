@@ -1,11 +1,18 @@
 package com.praropp.moviesphere.presentation.player
 
 object PlayerSampleSources {
-    // Tears of Steel (Blender Foundation, CC-licensed open-source movie).
-    // Unified Streaming public demo HLS: multi-bitrate video, multiple audio
-    // renditions, and multiple subtitle renditions.
+    // Apple's BipBop reference HLS (advanced fMP4 variant) — the canonical
+    // multi-rendition test stream. Master playlist exposes:
+    //   - multiple video bitrates (Auto + selectable qualities)
+    //   - multiple audio renditions: English, French, Spanish
+    //   - multiple WebVTT subtitle renditions: English, French, Spanish
+    // as separate EXT-X-MEDIA entries, so the Audio/Subtitles sheet has
+    // real selectable languages and the "Off" toggle has something to
+    // actually disable. Combined with the IMA VMAP below this gives a
+    // multi-audio + multi-subtitle + multi-ad real-use-case scenario.
     const val HLS_URL =
-        "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8"
+        "https://devstreaming-cdn.apple.com/videos/streaming/examples/" +
+            "img_bipbop_adv_example_fmp4/master.m3u8"
 
     // Google IMA sample VMAP tag — "Pre-, Mid-, and Post-rolls, Ad Pods".
     // sample_ar=premidpostpod returns pre-roll + multiple mid-roll pods + post-roll

@@ -71,12 +71,15 @@ fun ProfileScreen(
     ) {
 
         // ── 1. Cycling movie backdrop ────────────────────────────────────
+        // Keyed on the movie itself so the crossfade also fires when a silent
+        // background refresh swaps the list under the same index.
         AnimatedContent(
-            targetState = uiState.currentMovieIndex,
+            targetState = uiState.currentMovie,
             transitionSpec = { fadeIn(tween(1400)) togetherWith fadeOut(tween(1400)) },
+            contentKey = { it?.id ?: -1 },
             label = "backdrop",
-        ) { index ->
-            BackdropImage(movie = uiState.movies.getOrNull(index))
+        ) { movie ->
+            BackdropImage(movie = movie)
         }
 
         // ── 2. Dark gradient — light at top, heavy at bottom ─────────────

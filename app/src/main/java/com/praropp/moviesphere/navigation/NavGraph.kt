@@ -91,14 +91,14 @@ fun NavGraphBuilder.profileRoute(
 @OptIn(ExperimentalSharedTransitionApi::class)
 fun NavGraphBuilder.dashboardRoute(
     onMovieClick: (Movie) -> Unit,
-    currentTabRoute: String,
 ) {
     composable(route = Screen.Dashboard.route) {
         CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
-            MainScreen(
-                currentTabRoute = currentTabRoute,
-                onMovieClick = onMovieClick,
-            )
+            // Read the tab route here so each recomposition sees the latest
+            // value. Capturing it in the outer NavHost builder doesn't work —
+            // navigation-compose stores the lambda once and never re-binds the
+            // closure, so the inner NavHost never sees subsequent tab clicks.
+            MainScreen(onMovieClick = onMovieClick)
         }
     }
 }

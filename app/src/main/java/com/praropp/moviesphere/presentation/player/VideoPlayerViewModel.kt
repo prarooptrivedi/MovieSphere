@@ -115,6 +115,17 @@ class VideoPlayerViewModel @Inject constructor(
         adsLoader.setPlayer(player)
         player.addListener(listener)
 
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            .setPreferredTextLanguages()
+            .setSelectUndeterminedTextLanguage(false)
+            .setIgnoredTextSelectionFlags(
+                C.SELECTION_FLAG_DEFAULT or
+                    C.SELECTION_FLAG_AUTOSELECT or
+                    C.SELECTION_FLAG_FORCED
+            )
+            .build()
+
         val mediaItem = MediaItem.Builder()
             .setUri(PlayerSampleSources.HLS_URL)
             .setAdsConfiguration(
@@ -157,7 +168,7 @@ class VideoPlayerViewModel @Inject constructor(
         val groups = player.currentTracks.groups.filter { it.type == trackType }
         if (groupIndex !in groups.indices) return
         val group = groups[groupIndex].mediaTrackGroup
-        trackSelector.parameters = trackSelector.parameters.buildUpon()
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(trackType)
             .addOverride(TrackSelectionOverride(group, trackIndex))
             .setTrackTypeDisabled(trackType, false)
@@ -167,26 +178,38 @@ class VideoPlayerViewModel @Inject constructor(
                     if (!language.isNullOrBlank()) {
                         setPreferredTextLanguage(language)
                     }
+                    setSelectUndeterminedTextLanguage(true)
                 }
             }
             .build()
+        if (trackType == C.TRACK_TYPE_TEXT) {
+            _uiState.update { it.copy(subtitlesActive = true) }
+        }
     }
 
     fun disableTrackType(trackType: @C.TrackType Int) {
-        trackSelector.parameters = trackSelector.parameters.buildUpon()
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(trackType)
             .setTrackTypeDisabled(trackType, true)
             .apply {
                 if (trackType == C.TRACK_TYPE_TEXT) {
                     setPreferredTextLanguages()
                     setSelectUndeterminedTextLanguage(false)
+                    setIgnoredTextSelectionFlags(
+                        C.SELECTION_FLAG_DEFAULT or
+                            C.SELECTION_FLAG_AUTOSELECT or
+                            C.SELECTION_FLAG_FORCED
+                    )
                 }
             }
             .build()
+        if (trackType == C.TRACK_TYPE_TEXT) {
+            _uiState.update { it.copy(subtitlesActive = false) }
+        }
     }
 
     fun resetTrackTypeToAuto(trackType: @C.TrackType Int) {
-        trackSelector.parameters = trackSelector.parameters.buildUpon()
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(trackType)
             .setTrackTypeDisabled(trackType, false)
             .build()

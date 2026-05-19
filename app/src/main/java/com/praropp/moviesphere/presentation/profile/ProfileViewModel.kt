@@ -3,8 +3,7 @@ package com.praropp.moviesphere.presentation.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.praropp.moviesphere.data.local.preferences.AuthPreferences
-import com.praropp.moviesphere.domain.usecase.movie.GetPopularMoviesUseCase
-import com.praropp.moviesphere.domain.util.Result
+import com.praropp.moviesphere.domain.usecase.movie.ObservePopularMoviesUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -18,7 +17,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
-    private val getPopularMoviesUseCase: GetPopularMoviesUseCase,
+    private val observePopularMoviesUseCase: ObservePopularMoviesUseCase,
     private val authPreferences: AuthPreferences,
 ) : ViewModel() {
 
@@ -28,21 +27,34 @@ class ProfileViewModel @Inject constructor(
     private val _sideEffect = Channel<ProfileSideEffect>(Channel.BUFFERED)
     val sideEffect = _sideEffect.receiveAsFlow()
 
+    private var cyclingStarted = false
+
     init {
         _uiState.update { it.copy(currentUserEmail = authPreferences.getEmail().orEmpty()) }
-        loadMovies()
+        observeMovies()
     }
 
-    private fun loadMovies() {
+    private fun observeMovies() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            when (val result = getPopularMoviesUseCase()) {
-                is Result.Success -> {
-                    _uiState.update { it.copy(movies = result.data, isLoading = false) }
+            // Cache emits instantly (empty list on first install). The same Flow
+            // re-emits silently when WorkManager / onStart refresh writes new
+            // rows — the UI just sees the next movie list and crossfades.
+            observePopularMoviesUseCase().collect { movies ->
+                _uiState.update { state ->
+                    state.copy(
+                        movies = movies,
+                        // Keep the current backdrop visible during a silent refresh;
+                        // clamp the cycle index so it never points past the new list.
+                        currentMovieIndex = if (movies.isEmpty()) 0
+                        else state.currentMovieIndex.coerceAtMost(movies.size - 1),
+                        isLoading = false,
+                        error = null,
+                    )
+                }
+                if (movies.isNotEmpty() && !cyclingStarted) {
+                    cyclingStarted = true
                     startCycling()
                 }
-                is Result.Error -> _uiState.update { it.copy(isLoading = false, error = result.message) }
-                Result.Loading  -> Unit
             }
         }
     }
@@ -64,8 +76,8 @@ class ProfileViewModel @Inject constructor(
             is ProfileUiEvent.ProfileSelected -> viewModelScope.launch {
                 _sideEffect.send(ProfileSideEffect.NavigateToDashboard)
             }
-            ProfileUiEvent.AddProfile   -> Unit // future: navigate to add profile
-            ProfileUiEvent.EditProfiles -> Unit // future: navigate to edit profiles
+            ProfileUiEvent.AddProfile   -> Unit
+            ProfileUiEvent.EditProfiles -> Unit
         }
     }
 }

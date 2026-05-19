@@ -86,7 +86,6 @@ fun AppNavHost(
                         )
                         dashboardRoute(
                             onMovieClick = navigateToDetail,
-                            currentTabRoute = bottomNavState.currentRoute,
                         )
                         movieDetailRoute(
                             onNavigateBack = { navController.popBackStack() },

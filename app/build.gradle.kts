@@ -13,6 +13,11 @@ plugins {
     alias(libs.plugins.google.services)
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+    arg("room.incremental", "true")
+}
+
 android {
     namespace = "com.praropp.moviesphere"
     compileSdk = 35  // ✅ Fixed — was using invalid block syntax
@@ -76,6 +81,10 @@ dependencies {
     // Hilt
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    ksp(libs.androidx.hilt.compiler)
+
+    // WorkManager
+    implementation(libs.bundles.work)
 
     // Coroutines
     implementation(libs.bundles.coroutines)
