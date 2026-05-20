@@ -28,8 +28,10 @@ object NetworkModule {
     @Singleton
     fun provideLoggingInterceptor(): HttpLoggingInterceptor =
         HttpLoggingInterceptor().apply {
+            // BODY level can crash with "gzip finished without exhausting source"
+            // when a server returns a gzip stream with trailing bytes (okhttp/okio #3771).
             level = if (BuildConfig.DEBUG)
-                HttpLoggingInterceptor.Level.BODY
+                HttpLoggingInterceptor.Level.HEADERS
             else
                 HttpLoggingInterceptor.Level.NONE
         }

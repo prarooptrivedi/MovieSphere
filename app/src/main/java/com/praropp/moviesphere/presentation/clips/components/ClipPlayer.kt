@@ -1,3 +1,5 @@
+@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.praropp.moviesphere.presentation.clips.components
 
 import android.view.ViewGroup
