@@ -8,6 +8,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
+import com.praropp.moviesphere.data.work.ExpiredDownloadsWorker
 import com.praropp.moviesphere.data.work.HomeListsSyncWorker
 import dagger.hilt.android.HiltAndroidApp
 import timber.log.Timber
@@ -31,6 +32,22 @@ class MovieSphereApp : Application(), Configuration.Provider {
             Timber.plant(Timber.DebugTree())
         }
         scheduleHomeListsSync()
+        scheduleExpiredDownloadsCleanup()
+    }
+
+    private fun scheduleExpiredDownloadsCleanup() {
+        val request = PeriodicWorkRequest.Builder(
+            ExpiredDownloadsWorker::class.java,
+            1, TimeUnit.DAYS,
+        )
+            .addTag(ExpiredDownloadsWorker.TAG)
+            .build()
+
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            ExpiredDownloadsWorker.UNIQUE_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            request,
+        )
     }
 
     private fun scheduleHomeListsSync() {

@@ -10,6 +10,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.praropp.moviesphere.domain.model.Movie
 import com.praropp.moviesphere.presentation.detail.MovieDetailScreen
+import com.praropp.moviesphere.presentation.downloads.DownloadsScreen
 import com.praropp.moviesphere.presentation.main.MainScreen
 import com.praropp.moviesphere.presentation.player.VideoPlayerScreen
 import com.praropp.moviesphere.presentation.login.LoginSideEffect
@@ -91,6 +92,7 @@ fun NavGraphBuilder.profileRoute(
 @OptIn(ExperimentalSharedTransitionApi::class)
 fun NavGraphBuilder.dashboardRoute(
     onMovieClick: (Movie) -> Unit,
+    onDownloadsClick: () -> Unit,
 ) {
     composable(route = Screen.Dashboard.route) {
         CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
@@ -98,7 +100,10 @@ fun NavGraphBuilder.dashboardRoute(
             // value. Capturing it in the outer NavHost builder doesn't work —
             // navigation-compose stores the lambda once and never re-binds the
             // closure, so the inner NavHost never sees subsequent tab clicks.
-            MainScreen(onMovieClick = onMovieClick)
+            MainScreen(
+                onMovieClick = onMovieClick,
+                onDownloadsClick = onDownloadsClick,
+            )
         }
     }
 }
@@ -125,5 +130,14 @@ fun NavGraphBuilder.videoPlayerRoute(
 ) {
     composable(route = Screen.VideoPlayer.route) {
         VideoPlayerScreen(onBack = onBack)
+    }
+}
+
+fun NavGraphBuilder.downloadsRoute(
+    onBack: () -> Unit,
+    onPlayDownload: () -> Unit,
+) {
+    composable(route = Screen.Downloads.route) {
+        DownloadsScreen(onBack = onBack, onPlayDownload = onPlayDownload)
     }
 }

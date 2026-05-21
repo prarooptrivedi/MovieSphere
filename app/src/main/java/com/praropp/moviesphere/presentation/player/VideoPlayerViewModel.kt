@@ -19,6 +19,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.ima.ImaAdsLoader
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import com.praropp.moviesphere.domain.repository.DownloadRepository
+import com.praropp.moviesphere.domain.util.Result
 import com.praropp.moviesphere.presentation.util.CurrentMovieStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,7 +36,8 @@ import javax.inject.Inject
 @HiltViewModel
 class VideoPlayerViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    currentMovieStore: CurrentMovieStore,
+    private val currentMovieStore: CurrentMovieStore,
+    private val downloadRepository: DownloadRepository,
 ) : ViewModel() {
 
     private var adViewGroup: ViewGroup? = null
@@ -128,18 +131,48 @@ class VideoPlayerViewModel @Inject constructor(
             )
             .build()
 
+        // Read-and-clear: a single playback request from the Downloads screen
+        // should not affect subsequent Play clicks from movie detail.
+        val downloadMovieId = currentMovieStore.playFromDownloadMovieId
+            ?.also { currentMovieStore.playFromDownloadMovieId = null }
+
+        if (downloadMovieId != null) {
+            preparePlaybackFromDownload(downloadMovieId)
+        } else {
+            preparePlaybackFromStream()
+        }
+
+        startProgressUpdates()
+    }
+
+    private fun preparePlaybackFromStream() {
         val mediaItem = MediaItem.Builder()
             .setUri(PlayerSampleSources.HLS_URL)
             .setAdsConfiguration(
                 MediaItem.AdsConfiguration.Builder(Uri.parse(PlayerSampleSources.VMAP_AD_TAG)).build()
             )
             .build()
-
         player.setMediaItem(mediaItem)
         player.prepare()
         player.playWhenReady = true
+    }
 
-        startProgressUpdates()
+    private fun preparePlaybackFromDownload(movieId: Int) {
+        viewModelScope.launch {
+            when (val result = downloadRepository.prepareDecryptedFile(movieId)) {
+                is Result.Success -> {
+                    val mediaItem = MediaItem.fromUri(Uri.fromFile(java.io.File(result.data)))
+                    player.setMediaItem(mediaItem)
+                    player.prepare()
+                    player.playWhenReady = true
+                }
+                is Result.Error -> {
+                    // Fall back to streaming so the screen isn't blank.
+                    preparePlaybackFromStream()
+                }
+                Result.Loading -> Unit
+            }
+        }
     }
 
     fun bindAdViewGroup(viewGroup: ViewGroup?) {

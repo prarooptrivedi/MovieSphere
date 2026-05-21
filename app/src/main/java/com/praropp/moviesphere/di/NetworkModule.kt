@@ -105,4 +105,25 @@ object NetworkModule {
     @Singleton
     fun providePexelsApiService(@Named("pexels") retrofit: Retrofit): PexelsApiService =
         retrofit.create(PexelsApiService::class.java)
+
+    // ── Downloads ────────────────────────────────────────────────────────────
+    // Plain client with no API auth headers and generous timeouts for streaming
+    // large video bodies. Used by DownloadVideoWorker.
+    // Why no logging interceptor: BODY-level logging eats entire MP4 bodies in
+    // memory, and HEADERS-level adds nothing useful for binary downloads.
+    @Provides
+    @Singleton
+    @Named("download")
+    fun provideDownloadOkHttpClient(
+        networkMonitorInterceptor: NetworkMonitorInterceptor,
+    ): OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(networkMonitorInterceptor)
+        .connectTimeout(30, TimeUnit.SECONDS)
+        // readTimeout applies to each read() call, not the total transfer, but
+        // a slow CDN can still trip it on a stalled socket. 60s is a safe ceiling.
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .callTimeout(0, TimeUnit.MILLISECONDS) // 0 = no overall call timeout
+        .retryOnConnectionFailure(true)
+        .build()
 }

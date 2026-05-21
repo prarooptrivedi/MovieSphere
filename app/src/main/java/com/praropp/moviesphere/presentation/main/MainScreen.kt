@@ -27,6 +27,7 @@ import com.praropp.moviesphere.presentation.search.SearchScreen
 @Composable
 fun MainScreen(
     onMovieClick: (Movie) -> Unit = {},
+    onDownloadsClick: () -> Unit = {},
     navController: NavHostController = rememberNavController(),
     bottomNavViewModel: BottomNavViewModel = hiltViewModel(),
 ) {
@@ -57,7 +58,12 @@ fun MainScreen(
             navController = navController,
             startDestination = "home",
         ) {
-            composable("home") { DashboardScreen(onMovieClick = onMovieClick) }
+            composable("home") {
+                DashboardScreen(
+                    onMovieClick = onMovieClick,
+                    onDownloadsClick = onDownloadsClick,
+                )
+            }
             composable("clips") { ClipsScreen() }
             composable("search") { SearchScreen() }
             composable("my_netflix") { PlaceholderScreen("My Netflix") }

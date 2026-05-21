@@ -25,5 +25,14 @@ object PlayerSampleSources {
             "ciu_szs=300x250&gdfp_req=1&ad_rule=1&output=vmap&unviewed_position_start=1&" +
             "env=vp&impl=s&cmsid=496&vid=short_onecue&correlator="
 
+    // Progressive MP4 used by the Download flow. HLS_URL above is segmented and
+    // can't be saved as a single file, so the download pipeline targets this
+    // standalone MP4 instead.
+    // W3C's Sintel trailer: ~5 MB, public, served from media.w3.org — small
+    // enough to finish in seconds on most connections, and on a different CDN
+    // than the streaming source so a single host blocklist can't kill both.
+    const val DOWNLOAD_URL =
+        "https://media.w3.org/2010/05/sintel/trailer.mp4"
+
     val SPEED_OPTIONS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 }

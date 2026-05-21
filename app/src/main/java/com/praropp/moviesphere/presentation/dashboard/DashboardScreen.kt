@@ -31,6 +31,7 @@ import com.praropp.moviesphere.presentation.components.MovieSection
 @Composable
 fun DashboardScreen(
     onMovieClick: (Movie) -> Unit = {},
+    onDownloadsClick: () -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -45,7 +46,8 @@ fun DashboardScreen(
     ) {
         HomeHeader(
             title = "Home",
-            notificationCount = 1
+            notificationCount = 1,
+            onDownloadClick = onDownloadsClick,
         )
 
         CategoryChips(
