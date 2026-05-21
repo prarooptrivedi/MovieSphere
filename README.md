@@ -457,6 +457,656 @@ VideoPlayerScreen
 
 ---
 
+---
+
+# Firebase Authentication (Sign-up & Login)
+
+Email + password auth via **Firebase Authentication**, with tokens cached locally in `EncryptedSharedPreferences` so the next launch can skip the auth screens.
+
+> **Screenshot slots:** `docs/screenshots/login.png`, `docs/screenshots/signup.png`
+
+| Login | Sign-up |
+|---|---|
+| ![Login](docs/screenshots/login.png) | ![Signup](docs/screenshots/signup.png) |
+
+## Step A1 — Firebase project setup
+
+1. Create a project in the [Firebase console](https://console.firebase.google.com) → **Authentication** → enable **Email/Password** sign-in method.
+2. Add an Android app with package `com.praropp.moviesphere`, download `google-services.json`, and drop it into `app/`.
+3. Apply the Google Services plugin — already done in [`app/build.gradle.kts:13`](app/build.gradle.kts#L13):
+   ```kotlin
+   alias(libs.plugins.google.services)
+   ```
+4. Add the Firebase BOM + Auth deps — [`app/build.gradle.kts:125-130`](app/build.gradle.kts#L125):
+   ```kotlin
+   implementation(platform("com.google.firebase:firebase-bom:34.12.0"))
+   implementation("com.google.firebase:firebase-analytics")
+   implementation(libs.firebase.auth)
+   implementation(libs.firebase.firestore)
+   implementation(libs.kotlinx.coroutines.play.services)   // gives us .await() on Task<T>
+   ```
+
+## Step A2 — Hilt-provide `FirebaseAuth`
+
+[`di/FirebaseModule.kt`](app/src/main/java/com/praropp/moviesphere/di/FirebaseModule.kt)
+
+```kotlin
+@Module
+@InstallIn(SingletonComponent::class)
+object FirebaseModule {
+    @Provides @Singleton
+    fun provideFirebaseAuth(): FirebaseAuth = FirebaseAuth.getInstance()
+}
+```
+
+One singleton, available to any constructor that asks for `FirebaseAuth`. This is what unlocks `@Inject` in the repository.
+
+## Step A3 — Repository: bridge Firebase ↔ domain
+
+[`data/repository/AuthRepositoryImpl.kt:27-48`](app/src/main/java/com/praropp/moviesphere/data/repository/AuthRepositoryImpl.kt#L27)
+
+```kotlin
+override suspend fun login(email: String, password: String): Result<User> =
+    withContext(ioDispatcher) {
+        try {
+            val result = firebaseAuth.signInWithEmailAndPassword(email, password).await()  // (1)
+            val firebaseUser = result.user ?: return@withContext Result.Error("Login failed: no user returned")
+            val token = firebaseUser.getIdToken(false).await().token.orEmpty()             // (2)
+            authPreferences.saveAuthData(                                                   // (3)
+                uid         = firebaseUser.uid,
+                email       = firebaseUser.email.orEmpty(),
+                token       = token,
+                displayName = firebaseUser.displayName,
+                phoneNumber = firebaseUser.phoneNumber,
+            )
+            Result.Success(firebaseUser.toDomain())                                         // (4)
+        } catch (e: FirebaseAuthInvalidCredentialsException) {
+            Result.Error("Invalid email or password")
+        } catch (e: FirebaseAuthInvalidUserException) {
+            Result.Error("No account found with this email")
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Login failed")
+        }
+    }
+```
+
+| Step | What's happening |
+|---|---|
+| (1) `signInWithEmailAndPassword(...).await()` | `.await()` comes from `kotlinx-coroutines-play-services` and turns Firebase's `Task<AuthResult>` into a suspend call. No callback hell. |
+| (2) `getIdToken(false).await()` | Fetches a JWT for the user (`false` = use the cached one if still valid). |
+| (3) `authPreferences.saveAuthData(...)` | Persists uid/email/token to encrypted prefs so we can skip the login screen on next launch. |
+| (4) `firebaseUser.toDomain()` | Maps the Firebase type to our own `User` domain model — the presentation layer never imports Firebase. |
+
+`signUp(...)` mirrors this with `createUserWithEmailAndPassword(...)` and catches `FirebaseAuthWeakPasswordException` + `FirebaseAuthUserCollisionException` to translate them into clean error strings.
+
+The Firebase → domain mapper:
+
+[`data/mapper/UserMapper.kt`](app/src/main/java/com/praropp/moviesphere/data/mapper/UserMapper.kt)
+
+```kotlin
+fun FirebaseUser.toDomain(): User = User(
+    uid         = uid,
+    email       = email ?: "",
+    displayName = displayName,
+    phoneNumber = phoneNumber,
+)
+```
+
+## Step A4 — Persisting the token with `EncryptedSharedPreferences`
+
+[`data/local/preferences/AuthPreferences.kt:24-35`](app/src/main/java/com/praropp/moviesphere/data/local/preferences/AuthPreferences.kt#L24)
+
+```kotlin
+private val prefs: SharedPreferences by lazy {
+    val masterKey = MasterKey.Builder(context)
+        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+        .build()
+    EncryptedSharedPreferences.create(
+        context,
+        FILE_NAME,
+        masterKey,
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+    )
+}
+```
+
+The master key lives in the Android Keystore (hardware-backed on most devices); the on-disk prefs file holds only ciphertext. If someone roots the phone and pulls `/data/data/.../moviesphere_auth.xml`, all they get is encrypted blobs.
+
+## Step A5 — ViewModel: validate → call → side-effect
+
+[`presentation/login/LoginViewModel.kt:39-53`](app/src/main/java/com/praropp/moviesphere/presentation/login/LoginViewModel.kt#L39)
+
+```kotlin
+private fun handleLogin() {
+    val state = _uiState.value
+    if (state.email.isBlank() || state.password.isBlank()) {
+        _uiState.update { it.copy(error = "Please fill in all fields") }
+        return
+    }
+    viewModelScope.launch {
+        _uiState.update { it.copy(isLoading = true, error = null) }
+        when (val result = loginUseCase(state.email.trim(), state.password)) {
+            is Result.Success -> emit(LoginSideEffect.NavigateToProfile)        // one-shot navigation
+            is Result.Error   -> _uiState.update { it.copy(isLoading = false, error = result.message) }
+            Result.Loading    -> Unit
+        }
+    }
+}
+```
+
+**Design notes:**
+
+- **UI events → state, navigation → side-effects.** Errors stay in `LoginUiState.error` (rendered on the screen). Navigation is a one-shot `Channel<LoginSideEffect>` so a config change doesn't accidentally re-navigate.
+- **UseCase is single-method.** `LoginUseCase` is a 3-line wrapper around `repository.login(...)`. Keeps the presentation layer free of repository types and lets you swap implementations in tests.
+- **`.trim()` on email** trips up fewer real users than you'd expect.
+
+## Step A6 — Auto-skip auth on next launch
+
+[`MainViewModel.kt`](app/src/main/java/com/praropp/moviesphere/MainViewModel.kt) reads `AuthPreferences.isLoggedIn()` on startup and the host composable picks the start destination accordingly:
+
+[`navigation/AppNavHost.kt:33`](app/src/main/java/com/praropp/moviesphere/navigation/AppNavHost.kt#L33)
+
+```kotlin
+val startDestination = if (isLoggedIn) Screen.Profile.route else Screen.Login.route
+```
+
+`isLoggedIn()` just checks "is there a token in encrypted prefs?" — see [`AuthPreferences.kt:53`](app/src/main/java/com/praropp/moviesphere/data/local/preferences/AuthPreferences.kt#L53).
+
+---
+
+# Profile Screen
+
+The post-login screen — Netflix-style avatar picker with a slowly-cycling movie backdrop.
+
+> **Screenshot slot:** `docs/screenshots/profile.png`
+
+![Profile](docs/screenshots/profile.png)
+
+## Step P1 — Read the signed-in email
+
+[`presentation/profile/ProfileViewModel.kt:32-35`](app/src/main/java/com/praropp/moviesphere/presentation/profile/ProfileViewModel.kt#L32)
+
+```kotlin
+init {
+    _uiState.update { it.copy(currentUserEmail = authPreferences.getEmail().orEmpty()) }
+    observeMovies()
+}
+```
+
+Then in the screen we derive a friendly display name from the email:
+
+[`presentation/profile/ProfileScreen.kt:61-65`](app/src/main/java/com/praropp/moviesphere/presentation/profile/ProfileScreen.kt#L61)
+
+```kotlin
+val profiles = listOf(
+    ProfileData(1, uiState.currentUserEmail.substringBefore("@").ifBlank { "User" }, Color(0xFF1565C0)),
+    ProfileData(2, "Vishal", Color(0xFFCC0000)),
+    ProfileData(3, "Lalit",  Color(0xFF00616A)),
+)
+```
+
+So `praroop.trivedi@gmail.com` becomes a "Praroop.trivedi" avatar.
+
+## Step P2 — Cycling movie backdrop
+
+[`presentation/profile/ProfileViewModel.kt:37-72`](app/src/main/java/com/praropp/moviesphere/presentation/profile/ProfileViewModel.kt#L37)
+
+```kotlin
+private fun observeMovies() {
+    viewModelScope.launch {
+        observePopularMoviesUseCase().collect { movies ->                      // (1)
+            _uiState.update { state ->
+                state.copy(
+                    movies = movies,
+                    currentMovieIndex = if (movies.isEmpty()) 0
+                    else state.currentMovieIndex.coerceAtMost(movies.size - 1),
+                    isLoading = false,
+                )
+            }
+            if (movies.isNotEmpty() && !cyclingStarted) {
+                cyclingStarted = true
+                startCycling()                                                  // (2)
+            }
+        }
+    }
+}
+
+private fun startCycling() {
+    viewModelScope.launch {
+        while (true) {
+            delay(10_000L)                                                      // (3)
+            _uiState.update { state ->
+                if (state.movies.isEmpty()) return@update state
+                state.copy(currentMovieIndex = (state.currentMovieIndex + 1) % state.movies.size)
+            }
+        }
+    }
+}
+```
+
+| Step | Why it's here |
+|---|---|
+| (1) | `ObservePopularMoviesUseCase()` returns a `Flow<List<Movie>>` backed by the Room cache. The screen shows results instantly even when offline. |
+| (2) | We only start the auto-cycle once — guarded by `cyclingStarted` — so it survives silent background refreshes from WorkManager without restarting. |
+| (3) | Every 10 s, advance the index modulo the list size. |
+
+The screen renders the backdrop with `AnimatedContent` + a 1400 ms fade:
+
+[`presentation/profile/ProfileScreen.kt:76-80`](app/src/main/java/com/praropp/moviesphere/presentation/profile/ProfileScreen.kt#L76)
+
+```kotlin
+AnimatedContent(
+    targetState = uiState.currentMovie,
+    transitionSpec = { fadeIn(tween(1400)) togetherWith fadeOut(tween(1400)) },
+    contentKey = { it?.id ?: -1 },
+    label = "backdrop",
+) { ... }
+```
+
+`contentKey = { it?.id }` makes the crossfade fire on movie id change, not list identity — so a background refresh that swaps lists *under* the same index still crossfades smoothly.
+
+## Step P3 — Avatar tap → side-effect → navigation
+
+[`presentation/profile/ProfileViewModel.kt:74-82`](app/src/main/java/com/praropp/moviesphere/presentation/profile/ProfileViewModel.kt#L74)
+
+```kotlin
+fun onEvent(event: ProfileUiEvent) {
+    when (event) {
+        is ProfileUiEvent.ProfileSelected -> viewModelScope.launch {
+            _sideEffect.send(ProfileSideEffect.NavigateToDashboard)
+        }
+        ProfileUiEvent.AddProfile   -> Unit
+        ProfileUiEvent.EditProfiles -> Unit
+    }
+}
+```
+
+The route picker in [`navigation/NavGraph.kt:72-89`](app/src/main/java/com/praropp/moviesphere/navigation/NavGraph.kt#L72) collects the side-effect and runs:
+```kotlin
+navController.navigate(Screen.Dashboard.route) {
+    popUpTo(Screen.Profile.route) { inclusive = true }
+}
+```
+So back from the dashboard doesn't return to profile; it exits.
+
+---
+
+# Dashboard (Home)
+
+Netflix-style home screen with hero banner + horizontally scrolling "Popular / Upcoming / Top Rated" rails. Built around **offline-first Room cache + WorkManager periodic refresh + on-demand pagination**.
+
+> **Screenshot slots:** `docs/screenshots/dashboard.png`, `docs/screenshots/dashboard_rails.png`
+
+| Hero + rails | Pagination loading |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Rails](docs/screenshots/dashboard_rails.png) |
+
+## Step D1 — Three-source data model
+
+Each rail has two parts:
+1. **`page1`** — cached in Room, observed as a `Flow<List<Movie>>` (always shows instantly).
+2. **`extras`** — page 2/3/... fetched on demand and kept in memory.
+
+[`presentation/dashboard/DashboardViewModel.kt:34-38`](app/src/main/java/com/praropp/moviesphere/presentation/dashboard/DashboardViewModel.kt#L34)
+
+```kotlin
+init {
+    observePopularPageOne()
+    observeUpcomingPageOne()
+    observeTopRatedPageOne()
+}
+```
+
+[`presentation/dashboard/DashboardViewModel.kt:42-48`](app/src/main/java/com/praropp/moviesphere/presentation/dashboard/DashboardViewModel.kt#L42)
+
+```kotlin
+private fun observePopularPageOne() {
+    viewModelScope.launch {
+        observePopularMoviesUseCase().collect { page1 ->
+            _uiState.update { it.copy(popularPage1 = page1, isLoading = false) }
+        }
+    }
+}
+```
+
+The use case is one line — [`domain/usecase/movie/ObservePopularMoviesUseCase.kt:11`](app/src/main/java/com/praropp/moviesphere/domain/usecase/movie/ObservePopularMoviesUseCase.kt#L11):
+```kotlin
+operator fun invoke(): Flow<List<Movie>> = repository.observePopularMovies()
+```
+
+The repository is what makes this offline-first — it watches Room with `MovieDao.observeMovies(LIST_TYPE_POPULAR)` and kicks off a network refresh in parallel. The Flow re-emits when the cache is updated.
+
+## Step D2 — WorkManager keeps the cache warm
+
+[`MovieSphereApp.kt:36-55`](app/src/main/java/com/praropp/moviesphere/MovieSphereApp.kt#L36)
+
+```kotlin
+private fun scheduleHomeListsSync() {
+    val request = PeriodicWorkRequest.Builder(
+        HomeListsSyncWorker::class.java,
+        6, TimeUnit.HOURS,
+    )
+        .setConstraints(
+            Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .setRequiresBatteryNotLow(true)
+                .build()
+        )
+        .addTag(HomeListsSyncWorker.TAG)
+        .build()
+
+    WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+        HomeListsSyncWorker.UNIQUE_WORK_NAME,
+        ExistingPeriodicWorkPolicy.KEEP,
+        request,
+    )
+}
+```
+
+The worker refreshes all three lists in parallel — [`data/work/HomeListsSyncWorker.kt:23-30`](app/src/main/java/com/praropp/moviesphere/data/work/HomeListsSyncWorker.kt#L23):
+
+```kotlin
+val results = listOf(
+    async { movieRepository.refreshPopularMovies() },
+    async { movieRepository.refreshUpcomingMovies() },
+    async { movieRepository.refreshTopRatedMovies() },
+).awaitAll()
+```
+
+Because the Flow in step D1 is reading the same Room table the worker writes to, the dashboard repaints automatically once new data lands. The user never sees a spinner unless the cache was empty.
+
+## Step D3 — Pagination (`loadMore` + de-dupe)
+
+[`presentation/dashboard/DashboardViewModel.kt:68-87`](app/src/main/java/com/praropp/moviesphere/presentation/dashboard/DashboardViewModel.kt#L68)
+
+```kotlin
+fun loadMorePopular() {
+    val state = _uiState.value
+    if (state.isLoadingMorePopular) return                              // already in flight?
+    if (state.popularPage >= state.popularTotalPages) return            // hit the end?
+    fetchPopularPage(state.popularPage + 1)
+}
+```
+
+The horizontal `MovieSection` lazy-row calls this when the user scrolls near the right edge.
+
+When the API returns the next page, we merge it but skip anything already shown:
+
+[`presentation/dashboard/DashboardViewModel.kt:151-159`](app/src/main/java/com/praropp/moviesphere/presentation/dashboard/DashboardViewModel.kt#L151)
+
+```kotlin
+private fun appendUnique(
+    currentExtras: List<Movie>,
+    newPage: List<Movie>,
+    page1: List<Movie>,
+): List<Movie> {
+    val seen = (page1.asSequence() + currentExtras.asSequence()).map { it.id }.toHashSet()
+    val deduped = newPage.filter { seen.add(it.id) }
+    return currentExtras + deduped
+}
+```
+
+Why: TMDB's "popular" list can shift between requests. A movie that was on page 2 yesterday might be on page 1 today, and naively concatenating would render it twice. `seen.add(id)` does the contains-check and the insertion in one go.
+
+## Step D4 — Hero banner
+
+The big top card on the dashboard is just the first popular movie:
+
+[`presentation/dashboard/DashboardScreen.kt:60-67`](app/src/main/java/com/praropp/moviesphere/presentation/dashboard/DashboardScreen.kt#L60)
+
+```kotlin
+when {
+    uiState.isLoading            -> MovieBannerLoading(...)
+    uiState.bannerMovie != null  -> MovieBanner(
+        movie = uiState.bannerMovie!!,
+        onMoreInfoClick = { onMovieClick(uiState.bannerMovie!!) },
+        modifier = bannerModifier,
+    )
+    uiState.errorMessage != null -> MovieBannerError(...)
+}
+```
+
+`bannerMovie` is computed in the UiState as `popularPage1.firstOrNull()`, so it's the same source the rail uses below.
+
+## Step D5 — Movie card → detail navigation
+
+Tapping any `MovieCard` runs the lambda passed down from `AppNavHost`:
+
+[`navigation/AppNavHost.kt:35-38`](app/src/main/java/com/praropp/moviesphere/navigation/AppNavHost.kt#L35)
+
+```kotlin
+val navigateToDetail: (Movie) -> Unit = { movie ->
+    currentMovieStore.selectedMovie = movie
+    navController.navigate(Screen.MovieDetail.route)
+}
+```
+
+`CurrentMovieStore` (a `@Singleton` in-memory holder) avoids needing a `Parcelable` movie or a nav-arg URL. The detail screen reads it via `hiltViewModel<MovieDetailViewModel>()` → `currentMovieStore.selectedMovie`.
+
+---
+
+# Clips (Netflix Fast-Laughs–style vertical feed)
+
+A swipe-up TikTok-style player. Each clip is a short MP4 from the **Pexels Videos API**. As you snap to a new card, that card's `ExoPlayer` plays; the others pause.
+
+> **Screenshot slots:** `docs/screenshots/clips.png`, `docs/screenshots/clip_overlay.png`
+
+| Vertical feed | Like / mute overlay |
+|---|---|
+| ![Clips](docs/screenshots/clips.png) | ![Overlay](docs/screenshots/clip_overlay.png) |
+
+## Step C1 — Pexels Retrofit service
+
+[`data/remote/api/PexelsApiService.kt`](app/src/main/java/com/praropp/moviesphere/data/remote/api/PexelsApiService.kt)
+
+```kotlin
+interface PexelsApiService {
+    @GET("popular")
+    suspend fun getPopularVideos(
+        @Query("per_page") perPage: Int = 15,
+        @Query("page")     page: Int    = 1,
+    ): PexelsVideoListResponseDto
+}
+```
+
+Auth is via header, injected by a tiny interceptor — [`data/remote/interceptor/PexelsAuthInterceptor.kt:10-15`](app/src/main/java/com/praropp/moviesphere/data/remote/interceptor/PexelsAuthInterceptor.kt#L10):
+
+```kotlin
+override fun intercept(chain: Interceptor.Chain): Response =
+    chain.proceed(
+        chain.request().newBuilder()
+            .addHeader("Authorization", PEXELS_API_KEY)
+            .build()
+    )
+```
+
+> ⚠️ The Pexels key is hard-coded for the demo. In production move it to `local.properties` + `BuildConfig` like TMDB's key. See [`app/build.gradle.kts:37-38`](app/build.gradle.kts#L37) for the pattern.
+
+A dedicated OkHttp client for Pexels lives in [`di/NetworkModule.kt:78-91`](app/src/main/java/com/praropp/moviesphere/di/NetworkModule.kt#L78) using `@Named("pexels")` so its auth header never leaks into TMDB calls (and vice versa).
+
+## Step C2 — Repository: filter to playable videos
+
+[`data/repository/ClipsRepositoryImpl.kt:20-32`](app/src/main/java/com/praropp/moviesphere/data/repository/ClipsRepositoryImpl.kt#L20)
+
+```kotlin
+override suspend fun getPopularClips(page: Int, perPage: Int): Result<List<ClipVideo>> =
+    withContext(ioDispatcher) {
+        try {
+            val response = pexelsApiService.getPopularVideos(perPage = perPage, page = page)
+            val clips = response.videos
+                .filter { it.videoFiles.isNotEmpty() }     // skip videos with no playable file
+                .map { it.toDomain() }
+            Result.Success(clips)
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Failed to load clips")
+        }
+    }
+```
+
+`it.toDomain()` (mapper file) picks the smallest "hd" file URL it can find so we don't waste bandwidth playing 4K on a phone. Domain model is intentionally tiny — [`domain/model/ClipVideo.kt`](app/src/main/java/com/praropp/moviesphere/domain/model/ClipVideo.kt):
+
+```kotlin
+data class ClipVideo(
+    val id: Int,
+    val thumbnailUrl: String,
+    val videoUrl: String,
+    val authorName: String,
+    val durationSeconds: Int,
+)
+```
+
+## Step C3 — Snap-scroll vertical pager
+
+[`presentation/clips/ClipsScreen.kt:55-79`](app/src/main/java/com/praropp/moviesphere/presentation/clips/ClipsScreen.kt#L55)
+
+```kotlin
+LazyColumn(
+    state         = listState,
+    flingBehavior = rememberSnapFlingBehavior(listState),       // one card per swipe
+    modifier      = Modifier.fillMaxSize(),
+) {
+    itemsIndexed(
+        items = uiState.clips,
+        key   = { _, clip -> clip.id },
+    ) { index, clip ->
+        Box(modifier = Modifier.fillParentMaxSize()) {           // each card = full screen
+            ClipPlayer(
+                clip     = clip,
+                isActive = index == activeIndex,                 // only one plays
+                isMuted  = uiState.isMuted,
+            )
+            ClipItemOverlay(
+                clip    = clip,
+                isLiked = clip.id in uiState.likedIds,
+                ...
+            )
+        }
+    }
+}
+```
+
+| Mechanism | Effect |
+|---|---|
+| `fillParentMaxSize()` | Each item is exactly one viewport tall — that's what makes it feel like a pager rather than a list. |
+| `rememberSnapFlingBehavior(listState)` | The list snaps to whole items, so a half-fling settles on the next or previous clip — not somewhere in between. |
+| `activeIndex = listState.firstVisibleItemIndex` (via `derivedStateOf`) | The single "currently visible" card. Passed into `ClipPlayer.isActive`. |
+| `LaunchedEffect(activeIndex) { vm.onVisibleIndexChanged(activeIndex) }` | Triggers `loadMore()` when you scroll near the end (the ViewModel guards against double-fires). |
+
+## Step C4 — Per-card ExoPlayer
+
+[`presentation/clips/components/ClipPlayer.kt:40-66`](app/src/main/java/com/praropp/moviesphere/presentation/clips/components/ClipPlayer.kt#L40)
+
+```kotlin
+val exoPlayer = remember {
+    val loadControl = DefaultLoadControl.Builder()
+        .setBufferDurationsMs(5_000, 30_000, 2_000, 5_000)             // (1)
+        .build()
+    ExoPlayer.Builder(context)
+        .setLoadControl(loadControl)
+        .build()
+        .apply {
+            repeatMode    = Player.REPEAT_MODE_ONE                      // (2)
+            playWhenReady = false
+            volume        = 0f
+            setMediaItem(MediaItem.fromUri(clip.videoUrl))
+            prepare()
+        }
+}
+
+LaunchedEffect(isMuted)  { exoPlayer.volume = if (isMuted) 0f else 1f }
+LaunchedEffect(isActive) { if (isActive) exoPlayer.play() else exoPlayer.pause() }
+
+DisposableEffect(Unit) {
+    onDispose { exoPlayer.release() }                                   // (3)
+}
+```
+
+| Numbered line | Why |
+|---|---|
+| (1) `setBufferDurationsMs(5_000, 30_000, 2_000, 5_000)` | Custom `LoadControl` — buffers a short window because clips are 5–30 s. Defaults are tuned for hour-long playback and waste memory in a feed. |
+| (2) `Player.REPEAT_MODE_ONE` | The clip loops while the user lingers, mimicking TikTok/Reels behaviour. |
+| (3) `onDispose { exoPlayer.release() }` | **Critical.** Without this you'd leak a codec per scroll. The combination of `remember` + `DisposableEffect` ties the player lifecycle to the composable. |
+
+The other half — the listener — keeps a thumbnail painted over the surface until the decoder produces the first frame, so the user never sees a black flash:
+
+[`presentation/clips/components/ClipPlayer.kt:68-105`](app/src/main/java/com/praropp/moviesphere/presentation/clips/components/ClipPlayer.kt#L68)
+
+```kotlin
+var videoReady by remember { mutableStateOf(false) }
+DisposableEffect(exoPlayer) {
+    val listener = object : Player.Listener {
+        override fun onRenderedFirstFrame() { videoReady = true }       // (a)
+    }
+    exoPlayer.addListener(listener)
+    onDispose { exoPlayer.removeListener(listener) }
+}
+
+Box(modifier = modifier.fillMaxSize()) {
+    AndroidView(
+        factory = { ctx ->
+            PlayerView(ctx).apply {
+                player        = exoPlayer
+                useController = false
+                resizeMode    = AspectRatioFrameLayout.RESIZE_MODE_ZOOM // (b)
+                ...
+            }
+        },
+        update = { it.player = exoPlayer },
+        modifier = Modifier.fillMaxSize(),
+    )
+
+    AnimatedVisibility(visible = !videoReady, exit = fadeOut()) {       // (c)
+        AsyncImage(model = clip.thumbnailUrl, contentScale = ContentScale.Crop, ...)
+    }
+}
+```
+
+| | What |
+|---|---|
+| (a) | `onRenderedFirstFrame` flips the gate. Cheaper to listen for than tracking `onPlaybackStateChanged == READY`, and more accurate (READY doesn't mean a frame has actually been drawn). |
+| (b) | `RESIZE_MODE_ZOOM` crops to fill the viewport, like a TikTok video. Use `FIT` if you want letterboxing. |
+| (c) | Thumbnail fades out the moment the first frame appears. No black flash, no jarring pop-in. |
+
+## Step C5 — Like / mute (UI-only state)
+
+[`presentation/clips/ClipsViewModel.kt:76-88`](app/src/main/java/com/praropp/moviesphere/presentation/clips/ClipsViewModel.kt#L76)
+
+```kotlin
+fun toggleMute() {
+    _uiState.update { it.copy(isMuted = !it.isMuted) }
+}
+
+fun toggleLike(clipId: Int) {
+    _uiState.update { state ->
+        val newLiked = if (clipId in state.likedIds)
+            state.likedIds - clipId
+        else
+            state.likedIds + clipId
+        state.copy(likedIds = newLiked)
+    }
+}
+```
+
+Mute is global (one tap silences the whole feed — every `ClipPlayer` reads `uiState.isMuted`). Likes are kept in a `Set<Int>` for O(1) lookups by `clipId in uiState.likedIds`. This is in-memory only; wiring it to Firestore is left as an exercise.
+
+## Step C6 — Auto-paginate near the end
+
+[`presentation/clips/ClipsViewModel.kt:69-74`](app/src/main/java/com/praropp/moviesphere/presentation/clips/ClipsViewModel.kt#L69)
+
+```kotlin
+fun onVisibleIndexChanged(index: Int) {
+    val state = _uiState.value
+    if (index >= state.clips.size - LOAD_MORE_THRESHOLD && !state.isLoadingMore) {
+        loadMore()
+    }
+}
+```
+
+Fires when the user is `LOAD_MORE_THRESHOLD` (= 4) items from the end. `loadMore()` is guarded by `state.isLoadingMore` so concurrent scrolls don't flood the API.
+
+---
+
 ## Build & run
 
 ```bash
