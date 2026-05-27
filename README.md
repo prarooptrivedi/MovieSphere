@@ -12,7 +12,7 @@ If you're auditing this repo to learn ExoPlayer-in-Compose, start at [Step 1](#s
 
 | Movie detail | Player (landscape) | Track selector |
 |---|---|---|
-| ![Detail](docs/screenshots/detail.png) | ![Player](docs/screenshots/player_landscape.png) | ![Tracks](docs/screenshots/track_sheet.png) |
+| ![Detail](docs/screenshots/detail.jpg) | ![Player](docs/screenshots/player_landscape.png) | ![Tracks](docs/screenshots/track_sheet.png) |
 
 | Gestures (brightness / volume) | Picture-in-Picture | Ad cue points |
 |---|---|---|
@@ -619,9 +619,9 @@ val startDestination = if (isLoggedIn) Screen.Profile.route else Screen.Login.ro
 
 The post-login screen — Netflix-style avatar picker with a slowly-cycling movie backdrop.
 
-> **Screenshot slot:** `docs/screenshots/profile.png`
+> **Screenshot slot:** `docs/screenshots/profile.jpg`
 
-![Profile](docs/screenshots/profile.png)
+![Profile](docs/screenshots/profile.jpg)
 
 ## Step P1 — Read the signed-in email
 
@@ -736,11 +736,11 @@ So back from the dashboard doesn't return to profile; it exits.
 
 Netflix-style home screen with hero banner + horizontally scrolling "Popular / Upcoming / Top Rated" rails. Built around **offline-first Room cache + WorkManager periodic refresh + on-demand pagination**.
 
-> **Screenshot slots:** `docs/screenshots/dashboard.png`, `docs/screenshots/dashboard_rails.png`
+> **Screenshot slots:** `docs/screenshots/dashboard.jpg`, `docs/screenshots/dashboard_rails.jpg`
 
-| Hero + rails | Pagination loading |
+| Hero + rails | Scrolled rails |
 |---|---|
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Rails](docs/screenshots/dashboard_rails.png) |
+| ![Dashboard](docs/screenshots/dashboard.jpg) | ![Rails](docs/screenshots/dashboard_rails.jpg) |
 
 ## Step D1 — Three-source data model
 

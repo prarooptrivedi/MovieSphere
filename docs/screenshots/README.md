@@ -5,7 +5,7 @@ Drop the screenshot images here. The top-level [`README.md`](../../README.md) re
 ## Player walkthrough
 | File | What to capture |
 |---|---|
-| `detail.png` | Movie detail screen (portrait) — Play / Download buttons + cast row |
+| `detail.jpg` | Movie detail screen (portrait) — Cast row + Audio/Subtitles + More Like This |
 | `player_landscape.png` | Full-screen player (landscape) with controls visible |
 | `track_sheet.png` | Audio / Subtitles / Quality bottom sheet open over the player |
 | `gestures.png` | Player showing the brightness or volume swipe indicator pill |
@@ -21,13 +21,13 @@ Drop the screenshot images here. The top-level [`README.md`](../../README.md) re
 ## Profile
 | File | What to capture |
 |---|---|
-| `profile.png` | "Who's watching?" avatar picker with the cycling movie backdrop |
+| `profile.jpg` | "Who's watching?" avatar picker with the cycling movie backdrop |
 
 ## Dashboard
 | File | What to capture |
 |---|---|
-| `dashboard.png` | Home screen with hero banner + first rail |
-| `dashboard_rails.png` | Scrolled further, multiple rails visible |
+| `dashboard.jpg` | Home screen with hero banner + first rail |
+| `dashboard_rails.jpg` | Scrolled further, multiple rails visible |
 
 ## Clips
 | File | What to capture |
