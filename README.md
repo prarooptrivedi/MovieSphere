@@ -6,6 +6,83 @@ If you're auditing this repo to learn ExoPlayer-in-Compose, start at [Step 1](#s
 
 ---
 
+## 🚧 Project status
+
+> **This is not the full code yet — MovieSphere is a work in progress.**
+>
+> I'm still actively developing and evolving it day by day. New screens, features, and polish land on a rolling basis. The end goal is the same UX flow as **Netflix** — profile picker → dashboard with rails → detail → player (with track selector, gestures, PiP, ad cues), plus Clips, Search, and downloads. The architecture is in place; the surface area is filling in over time.
+>
+> If something referenced in this README isn't in the code yet, it's on the roadmap. Expect frequent updates.
+
+---
+
+## 📊 Progress & features
+
+**Overall completion: ~70%** of the planned Netflix-style flow. Core navigation, auth, playback, and content surfaces are all wired end-to-end. What's left is mostly polish, advanced features (continue-watching, real My-List, search results page), and content depth.
+
+### ✅ Shipped (29 features)
+
+**Auth & session**
+1. Firebase Email/Password sign-up
+2. Firebase Email/Password login
+3. Encrypted token storage via `EncryptedSharedPreferences` (AES-256-GCM)
+4. Auto-skip auth on next launch when token is present
+5. Hilt-injected `FirebaseAuth` singleton
+
+**Profile**
+6. "Who's watching?" avatar picker (Netflix-style grid)
+7. Cycling movie backdrop (10 s crossfade, AnimatedContent + id-keyed `contentKey`)
+8. Display name derived from signed-in email
+
+**Dashboard (Home)**
+9. Hero banner with Play / More Info
+10. Popular / Upcoming / Top Rated rails
+11. Offline-first Room cache (Flow re-emits on update)
+12. Periodic background refresh (WorkManager, every 6 h, battery-aware)
+13. On-demand pagination with de-dupe across pages
+14. Bottom navigation (Home / Clips / Search / My Netflix)
+
+**Detail**
+15. Movie detail screen — backdrop, synopsis, genres, rating
+16. Cast row
+17. Audio + Subtitles preview (language chips)
+18. "More Like This" rail
+19. Shared-element transition from `MovieCard` → detail backdrop
+
+**Player (Media3 ExoPlayer 1.5.1)**
+20. HLS playback via the Apple BipBop reference stream
+21. VMAP / IMA ad insertion (pre / mid / post-roll)
+22. Yellow ad cue dots on a custom Netflix-style seekbar
+23. Track selector bottom sheet — Quality / Audio / Subtitles / Speed
+24. Subtitle styling (white text on dark scrim, 12 % bottom inset)
+25. Player gestures — single-tap toggle, double-tap ±10 s skip with ripple, left-half brightness drag, right-half volume drag
+26. Picture-in-Picture (16:9, API 26+)
+27. Immersive full-screen, landscape lock, `FLAG_SECURE`
+
+**Clips (vertical short-form feed)**
+28. Pexels-backed snap-scroll vertical pager
+29. Per-card ExoPlayer with thumbnail bridge (no black flash), repeat-mode-one, global mute, in-memory likes, auto-pagination
+
+### 🟡 In progress
+
+- **Search** — screen scaffold exists ([`presentation/search/SearchScreen.kt`](app/src/main/java/com/praropp/moviesphere/presentation/search/SearchScreen.kt)), query → results pipeline still being wired
+- **Encrypted offline downloads** — `DownloadVideoWorker` + `ExpiredDownloadsWorker` exist with AES-256-GCM and 30-day expiry; local-file ExoPlayer hand-off is the final stretch
+- **My Netflix tab** — profile/settings area beyond the avatar picker
+- **Hardening of multi-profile state** (Firestore-backed, per-profile prefs)
+
+### ⬜ Planned
+
+- Continue Watching rail (resume position persistence)
+- My List that actually persists (Firestore)
+- Watch history
+- Search filters + categories
+- Push notifications for new releases
+- Per-profile parental controls (Kids profile gating)
+- Cast / Chromecast support
+- Subtitle / audio preference memory across sessions
+
+---
+
 ## Screenshots
 
 | Home — hero banner | Home — scrolled rails |
