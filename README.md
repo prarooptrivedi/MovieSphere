@@ -8,15 +8,15 @@ If you're auditing this repo to learn ExoPlayer-in-Compose, start at [Step 1](#s
 
 ## Screenshots
 
-> Drop your screenshots into `docs/screenshots/` with the filenames below and they'll render here. Suggested resolution: 1080 × 2400 portrait, 2400 × 1080 landscape.
+| Home — hero banner | Home — scrolled rails |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.jpg) | ![Rails](docs/screenshots/dashboard_rails.jpg) |
 
-| Movie detail | Player (landscape) | Track selector |
-|---|---|---|
-| ![Detail](docs/screenshots/detail.jpg) | ![Player](docs/screenshots/player_landscape.png) | ![Tracks](docs/screenshots/track_sheet.png) |
+| Movie detail | Profile picker |
+|---|---|
+| ![Detail](docs/screenshots/detail.jpg) | ![Profile](docs/screenshots/profile.jpg) |
 
-| Gestures (brightness / volume) | Picture-in-Picture | Ad cue points |
-|---|---|---|
-| ![Gestures](docs/screenshots/gestures.png) | ![PiP](docs/screenshots/pip.png) | ![Ads](docs/screenshots/ad_cues.png) |
+> Player / track-selector / gestures / PiP / ad-cue / login / signup / clips screenshots aren't captured yet — drop them into `docs/screenshots/` using the names listed in [`docs/screenshots/README.md`](docs/screenshots/README.md) and they'll render in the sections below.
 
 ---
 
