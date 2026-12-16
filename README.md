@@ -130,7 +130,7 @@ flowchart TB
     end
 
     VM --> UC
-    REPO -. implements .-> RI
+    RI -. implemented by .-> REPO
     REPO --> ROOM
     REPO --> API
     REPO --> FB
